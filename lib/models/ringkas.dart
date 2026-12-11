@@ -14,6 +14,9 @@ class PermohonanRingkas {
     this.langkah = 0,
     this.bisaDiunduh = false,
     this.bisaDiperbaiki = false,
+    this.bisaDibatalkan = false,
+    this.suratTteId,
+    this.nomor,
     this.diajukan,
   });
 
@@ -30,6 +33,9 @@ class PermohonanRingkas {
       langkah: (posisi['langkah'] as num?)?.toInt() ?? 0,
       bisaDiunduh: j['bisa_diunduh'] == true,
       bisaDiperbaiki: j['bisa_diperbaiki'] == true,
+      bisaDibatalkan: j['bisa_dibatalkan'] == true,
+      suratTteId: (j['surat_tte_id'] as num?)?.toInt(),
+      nomor: teks(j['nomor']),
       diajukan: bacaWaktu(j['diajukan']),
     );
   }
@@ -40,11 +46,14 @@ class PermohonanRingkas {
   final int status;
   final String? statusLabel, posisiLabel, posisiKeterangan;
   final int langkah;
-  final bool bisaDiunduh, bisaDiperbaiki;
+  final bool bisaDiunduh, bisaDiperbaiki, bisaDibatalkan;
+  final int? suratTteId;
+  final String? nomor;
   final DateTime? diajukan;
 
-  /// Masih berjalan (belum selesai diambil / dibatalkan).
-  bool get aktif => status <= 3 && langkah != 0;
+  /// Masih berjalan: belum diambil (4) dan belum dibatalkan (5). Status 0 = perlu dilengkapi warga.
+  bool get aktif => status <= 3;
+  bool get dibatalkan => status == 5;
 }
 
 /// Ringkasan artikel (`GET /artikel`).

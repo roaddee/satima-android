@@ -70,6 +70,21 @@ class SatimaApi {
 
   Future<dynamic> post(String path, {Object? data}) => _kirim(() => _dio.post(path, data: data));
 
+  Future<dynamic> put(String path, {Object? data}) => _kirim(() => _dio.put(path, data: data));
+
+  Future<dynamic> hapus(String path) => _kirim(() => _dio.delete(path));
+
+  /// Kirim multipart (unggah berkas). [kemajuan] 0..1.
+  Future<dynamic> kirimBerkas(String path, FormData data, {void Function(double)? kemajuan}) => _kirim(
+    () => _dio.post(
+      path,
+      data: data,
+      onSendProgress: (n, total) {
+        if (total > 0) kemajuan?.call(n / total);
+      },
+    ),
+  );
+
   Future<dynamic> _kirim(Future<Response> Function() aksi) async {
     try {
       final r = await aksi();
