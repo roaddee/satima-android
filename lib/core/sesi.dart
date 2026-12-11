@@ -1,0 +1,210 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+
+import '../models/akun.dart';
+import '../models/info_desa.dart';
+import 'api.dart';
+import 'penyimpanan.dart';
+
+enum Tahap { memuat, sambutan, server, masuk, gantiPin, warga, staf }
+
+/// Status aplikasi: desa yang dipilih, token, dan akun yang sedang masuk.
+class Sesi extends ChangeNotifier {
+  Sesi({required this.penyimpanan, this.buatDio, this.namaPerangkat});
+
+  final Penyimpanan penyimpanan;
+
+  /// Untuk pengujian: Dio dengan adapter tiruan.
+  final Dio Function()? buatDio;
+
+  /// Nama perangkat yang dikirim saat masuk ("Samsung SM-A155F").
+  final Future<String> Function()? namaPerangkat;
+
+  Tahap tahap = Tahap.memuat;
+  String? alamat;
+  InfoDesa? info;
+  Akun? akun;
+  SatimaApi? _api;
+
+  SatimaApi get api => _api!;
+
+  SatimaApi _buatApi(String alamatSitus, {String? token}) =>
+      SatimaApi(alamatSitus: alamatSitus, token: token, dio: buatDio?.call(), saatTidakSah: _sesiBerakhir);
+
+  Future<void> mulai() async {
+    final sudahSambutan = await penyimpanan.baca('sambutan') == '1';
+    alamat = await penyimpanan.baca('alamat');
+    final infoJson = await penyimpanan.baca('info');
+    if (infoJson != null) {
+      info = InfoDesa.dariJson((jsonDecode(infoJson) as Map).cast<String, dynamic>());
+    }
+    final token = await penyimpanan.baca('token');
+    final akunJson = await penyimpanan.baca('akun');
+    if (akunJson != null) akun = Akun.dariJson((jsonDecode(akunJson) as Map).cast<String, dynamic>());
+
+    if (!sudahSambutan) {
+      _ke(Tahap.sambutan);
+      return;
+    }
+    if (alamat == null || info == null) {
+      _ke(Tahap.server);
+      return;
+    }
+    _api = _buatApi(alamat!, token: token);
+    if (token == null || akun == null) {
+      _ke(Tahap.masuk);
+      _segarkanInfo();
+      return;
+    }
+    _ke(_tahapAkun(akun!));
+    _segarkanInfo();
+    segarkanAkun();
+  }
+
+  Tahap _tahapAkun(Akun a) => a.wajibGantiPin ? Tahap.gantiPin : (a.tipe == TipeAkun.staf ? Tahap.staf : Tahap.warga);
+
+  void _ke(Tahap t) {
+    tahap = t;
+    notifyListeners();
+  }
+
+  Future<void> selesaiSambutan() async {
+    await penyimpanan.tulis('sambutan', '1');
+    _ke(alamat != null && info != null ? (akun != null ? _tahapAkun(akun!) : Tahap.masuk) : Tahap.server);
+  }
+
+  /// Periksa server desa: `GET /info`. Tidak mengubah sesi.
+  Future<InfoDesa> periksaServer(String masukan) async {
+    final alamatSitus = normalisasiAlamat(masukan);
+    if (alamatSitus.isEmpty) throw ApiException('Isi alamat server desa terlebih dahulu.');
+    final uji = _buatApi(alamatSitus);
+    final dynamic data;
+    try {
+      data = await uji.get('/info');
+    } on ApiException catch (e) {
+      if (e.status == 404 || e.status == 405) {
+        throw ApiException(
+          'Alamat ini bukan server OpenSID Satima, atau API Satima belum terpasang.',
+          status: e.status,
+        );
+      }
+      rethrow;
+    }
+    if (data is! Map || data['desa'] == null) {
+      throw ApiException('Alamat ini bukan server OpenSID Satima, atau API Satima belum terpasang.');
+    }
+    return InfoDesa.dariJson(data.cast<String, dynamic>());
+  }
+
+  Future<void> pakaiServer(String masukan, InfoDesa infoDesa) async {
+    alamat = normalisasiAlamat(masukan);
+    info = infoDesa;
+    akun = null;
+    await penyimpanan.tulis('alamat', alamat);
+    await penyimpanan.tulis('info', jsonEncode(infoDesa.mentah));
+    await penyimpanan.tulis('token', null);
+    await penyimpanan.tulis('akun', null);
+    _api = _buatApi(alamat!);
+    _ke(Tahap.masuk);
+  }
+
+  Future<void> gantiServer() async {
+    if (akun != null) await keluar(diam: true);
+    _ke(Tahap.server);
+  }
+
+  Future<void> _segarkanInfo() async {
+    final a = alamat;
+    if (a == null) return;
+    try {
+      final data = await _buatApi(a).get('/info');
+      if (data is Map && data['desa'] != null) {
+        info = InfoDesa.dariJson(data.cast<String, dynamic>());
+        await penyimpanan.tulis('info', jsonEncode(info!.mentah));
+        notifyListeners();
+      }
+    } catch (_) {
+      // Luring: pakai salinan tersimpan.
+    }
+  }
+
+  Future<String> _perangkat() async {
+    try {
+      return (await namaPerangkat?.call()) ?? 'Aplikasi Satima';
+    } catch (_) {
+      return 'Aplikasi Satima';
+    }
+  }
+
+  Future<void> masukWarga(String nik, String pin) async {
+    final data = await api.post('/auth/warga', data: {'nik': nik.trim(), 'pin': pin, 'perangkat': await _perangkat()});
+    await _terimaToken(data);
+  }
+
+  Future<void> masukStaf(String username, String sandi) async {
+    final data = await api.post(
+      '/auth/staf',
+      data: {'username': username.trim(), 'password': sandi, 'perangkat': await _perangkat()},
+    );
+    await _terimaToken(data);
+  }
+
+  Future<void> gantiPin(String lama, String baru, String konfirmasi) async {
+    final data = await api.post(
+      '/warga/pin',
+      data: {'pin_lama': lama, 'pin_baru': baru, 'pin_baru_konfirmasi': konfirmasi},
+    );
+    await _terimaToken(data);
+  }
+
+  Future<void> _terimaToken(dynamic data) async {
+    final token = data is Map ? data['token'] as String? : null;
+    if (token == null) throw ApiException('Jawaban server tidak dikenali.');
+    api.token = token;
+    await penyimpanan.tulis('token', token);
+    final saya = await api.get('/auth/saya');
+    final a = Akun.dariJson((saya as Map).cast<String, dynamic>());
+    akun = a;
+    await penyimpanan.tulis('akun', jsonEncode(a.keJson()));
+    _ke(_tahapAkun(a));
+  }
+
+  /// Perbarui profil dan peran (peran staf bisa berubah dari web).
+  Future<void> segarkanAkun() async {
+    try {
+      final saya = await api.get('/auth/saya');
+      final a = Akun.dariJson((saya as Map).cast<String, dynamic>());
+      akun = a;
+      await penyimpanan.tulis('akun', jsonEncode(a.keJson()));
+      if (tahap != Tahap.masuk) _ke(_tahapAkun(a));
+    } catch (_) {
+      // 401 ditangani _sesiBerakhir; galat jaringan diabaikan (pakai salinan).
+    }
+  }
+
+  Future<void> keluar({bool diam = false}) async {
+    try {
+      await api.post('/auth/keluar');
+    } catch (_) {}
+    await _hapusAkun();
+    if (!diam) _ke(Tahap.masuk);
+  }
+
+  Future<void> _hapusAkun() async {
+    _api?.token = null;
+    akun = null;
+    await penyimpanan.tulis('token', null);
+    await penyimpanan.tulis('akun', null);
+  }
+
+  /// Pesan untuk layar masuk setelah token dicabut/kedaluwarsa.
+  String? pesanMasuk;
+
+  void _sesiBerakhir() {
+    if (akun == null) return;
+    pesanMasuk = 'Sesi Anda berakhir. Silakan masuk kembali.';
+    _hapusAkun().then((_) => _ke(Tahap.masuk));
+  }
+}
