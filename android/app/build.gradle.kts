@@ -8,7 +8,8 @@ plugins {
 
 android {
     namespace = "id.satima.satima"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications & androidx.core 1.19 mensyaratkan compileSdk 37 (targetSdk tetap bawaan Flutter).
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
