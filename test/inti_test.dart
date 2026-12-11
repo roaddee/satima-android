@@ -89,6 +89,23 @@ void main() {
       expect(e.pesan, contains('bukan server OpenSID Satima'));
     });
 
+    test('pengalihan ke https dijelaskan', () {
+      final e = SatimaApi.terjemahkanGalat(
+        DioException(
+          requestOptions: RequestOptions(path: '/auth/staf'),
+          response: Response(
+            requestOptions: RequestOptions(path: '/auth/staf'),
+            statusCode: 301,
+            data: '<html>',
+            headers: Headers.fromMap({
+              'location': ['https://192.168.18.189/api/satima/v1/auth/staf'],
+            }),
+          ),
+        ),
+      );
+      expect(e.pesan, contains('https'));
+    });
+
     test('jaringan putus diterjemahkan', () {
       final e = SatimaApi.terjemahkanGalat(
         DioException(

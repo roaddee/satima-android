@@ -132,6 +132,15 @@ class SatimaApi {
         retryAfter: retry is num ? retry.toInt() : int.tryParse('$retry'),
       );
     }
+    if (status != null && status >= 300 && status < 400) {
+      final ke = r.headers.value('location') ?? '';
+      return ApiException(
+        ke.startsWith('https://')
+            ? 'Server mengalihkan ke alamat https. Ubah alamat server di aplikasi menjadi https://, atau matikan paksa HTTPS di server.'
+            : 'Server mengalihkan ke alamat lain. Periksa alamat server di aplikasi.',
+        status: status,
+      );
+    }
     if (status == 404) {
       return ApiException('Alamat ini bukan server OpenSID Satima, atau API Satima belum terpasang.', status: 404);
     }
@@ -145,6 +154,6 @@ class SatimaApi {
     429 => 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.',
     503 => 'Layanan ini sedang tidak aktif di desa Anda.',
     _ when status != null && status >= 500 => 'Server desa sedang bermasalah. Coba beberapa saat lagi.',
-    _ => 'Terjadi kesalahan. Coba lagi.',
+    _ => status == null ? 'Terjadi kesalahan. Coba lagi.' : 'Terjadi kesalahan (kode $status). Coba lagi.',
   };
 }
