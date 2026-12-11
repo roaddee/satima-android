@@ -1,0 +1,264 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:satima/app.dart';
+import 'package:satima/core/lokasi.dart';
+import 'package:satima/core/penyimpanan.dart';
+import 'package:satima/core/sesi.dart';
+
+import 'server_tiruan.dart';
+
+Future<void> tunggu(WidgetTester t, [int kali = 12]) async {
+  for (var i = 0; i < kali; i++) {
+    await t.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Map<String, dynamic> surat(int id, String tahap, {String jalur = 'online'}) => {
+  'id': id,
+  'jalur': jalur,
+  'tahap': tahap,
+  'surat': 'Surat Keterangan Usaha',
+  'penduduk': 'I KETUT BUDI',
+  'nik': '5103020000000003',
+  'dusun': 'KAJA',
+  'nomor': tahap == 'siap_tte' ? '470/12/KKR/2026' : null,
+  'diperbarui': '2026-12-11T08:00:00+08:00',
+};
+
+Map<String, dynamic> halaman(List<Object> l) => {
+  'data': {'item': l, 'halaman': 1, 'per_halaman': 20, 'total': l.length},
+};
+
+void main() {
+  late ServerTiruan server;
+  late PenyimpananMemori simpan;
+  final kiriman = <String, Object?>{};
+  late Map<String, dynamic> status;
+
+  setUp(() {
+    kiriman.clear();
+    status = {
+      'aktif': true,
+      'bisa_masuk': true,
+      'bisa_keluar': false,
+      'jam_kerja': {'masuk': '08:00:00', 'keluar': '16:00:00'},
+      'sedang_hadir': null,
+      'catatan': [],
+      'kantor': {'lat': -8.6, 'lng': 115.1},
+      'radius_meter': 100,
+      'alasan_keluar': ['pulang', 'tugas luar'],
+    };
+    simpan = PenyimpananMemori({
+      'sambutan': '1',
+      'alamat': 'http://desa.test',
+      'info': '{"desa":{"nama":"Kekeran"},"server":{},"fitur":{"surat_tte":true}}',
+      'token': 'staf-lama',
+      'akun': '{"tipe":"staf","nama":"I Made Suardana","username":"kadus.kaja","peran":["kadus","admin","perangkat"],"dusun":["KAJA"]}',
+    });
+    final saya = {
+      'data': {'tipe': 'staf', 'nama': 'I Made Suardana', 'username': 'kadus.kaja', 'peran': ['kadus', 'admin', 'perangkat'], 'dusun': ['KAJA']},
+    };
+    server = ServerTiruan()
+      ..atur('GET /info', 200, infoContoh())
+      ..atur('GET /auth/saya', 200, saya)
+      ..atur('GET /staf/beranda', 200, {
+        'data': {
+          'peran': ['kadus', 'admin', 'perangkat'],
+          'kehadiran': null,
+          'surat': {'antrean_kadus': 1, 'siap_tte': 1},
+        },
+      })
+      ..atur('GET /kadus/antrean/5', 200, {
+        'data': {
+          ...surat(5, 'menunggu_kadus'),
+          'pemohon': {'nama': 'I KETUT BUDI', 'nik': '5103020000000003', 'alamat_sekarang': 'Jl. Subak', 'dusun': 'KAJA'},
+          'isian': {'Nama Usaha': 'Warung Kopi Budi'},
+          'syarat': [
+            {'nama': 'KTP', 'dokumen': 'KTP Budi', 'dokumen_id': 15},
+          ],
+          'putaran': [],
+          'boleh_putus': true,
+        },
+      })
+      ..atur('GET /admin/surat/9', 200, {
+        'data': {
+          ...surat(9, 'siap_tte'),
+          'riwayat': [
+            {'aksi': 'setujui', 'ke': 'antrean_admin', 'waktu': '2026-12-10T08:00:00+08:00'},
+          ],
+        },
+      })
+      ..atur('GET /staf/kehadiran/rekap', 200, {
+        'data': {'bulan': '2026-12', 'hari_kerja': 22, 'hari_kerja_berjalan': 8, 'hadir': 7, 'izin': 1, 'sakit': 0, 'cuti': 0, 'dinas_luar': 0, 'tanpa_keterangan': 0},
+      })
+      ..atur('GET /staf/kehadiran', 200, {
+        'data': {
+          'bulan': '2026-12',
+          'hari': [
+            {
+              'tanggal': '2026-12-10',
+              'hari': 'Kamis',
+              'hari_kerja': true,
+              'status': 'hadir',
+              'catatan': [
+                {'jam_masuk': '07:58:00', 'jam_keluar': '16:02:00', 'status': 'hadir', 'lewat_aplikasi': true},
+              ],
+            },
+          ],
+        },
+      })
+      ..atur('GET /staf/kehadiran/laporan-warga', 200, {
+        'data': {'bulan': '2026-12', 'item': []},
+      });
+    server.rute['GET /kadus/antrean'] = (o) => (200, halaman([if (o.queryParameters['tahap'] == 'menunggu_kadus') surat(5, 'menunggu_kadus')]));
+    server.rute['GET /admin/surat'] = (o) => (200, halaman([if (o.queryParameters['tahap'] == 'siap_tte') surat(9, 'siap_tte')]));
+    server.rute['GET /kadus/register'] = (_) => (200, halaman([]));
+    server.rute['GET /arsip'] = (_) => (200, halaman([]));
+    server.rute['POST /kadus/antrean/5/setujui'] = (o) {
+      kiriman['setujui'] = o.data;
+      return (200, {'data': surat(5, 'antrean_admin')});
+    };
+    server.rute['POST /kadus/antrean/5/tolak'] = (o) {
+      kiriman['tolak'] = o.data;
+      return (200, {'data': surat(5, 'ditolak_kadus')});
+    };
+    server.rute['POST /admin/surat/9/tandai-dikirim'] = (o) {
+      kiriman['tandai'] = true;
+      return (200, {'data': surat(9, 'dikirim_tte')});
+    };
+    server.rute['GET /staf/kehadiran/status'] = (_) => (200, {'data': status});
+    server.rute['POST /staf/kehadiran/masuk'] = (o) {
+      kiriman['masuk'] = o.data;
+      final lat = (o.data as Map)['lat'] as num;
+      if (lat < -9) {
+        return (422, {'message': 'Anda berada 2.300 m dari kantor desa. Absen hanya bisa dalam radius 100 m.', 'jarak': 2300, 'radius': 100});
+      }
+      status = {
+        ...status,
+        'bisa_masuk': false,
+        'bisa_keluar': true,
+        'sedang_hadir': {'jam_masuk': '07:59:00'},
+        'catatan': [
+          {'jam_masuk': '07:59:00', 'jam_keluar': null, 'status': 'hadir'},
+        ],
+      };
+      return (201, {'data': {...status, 'pesan': 'Absen masuk tercatat pukul 07:59.'}});
+    };
+    server.rute['POST /staf/sandi'] = (o) {
+      kiriman['sandi'] = o.data;
+      return (201, {'data': {'token': 'staf-baru', 'tipe': 'staf'}});
+    };
+  });
+
+  tearDown(() => ambilLokasi = () async => (lat: -8.6, lng: 115.1, akurasi: 8.0));
+
+  Future<void> buka(WidgetTester t) async {
+    await t.binding.setSurfaceSize(const Size(360, 740));
+    final sesi = Sesi(penyimpanan: simpan, buatDio: () => Dio()..httpClientAdapter = server);
+    await sesi.mulai();
+    await t.pumpWidget(SatimaApp(sesi: sesi));
+    await tunggu(t);
+  }
+
+  testWidgets('kadus: buka antrean, lihat rincian, setujui dengan nomor pengantar', (t) async {
+    await buka(t);
+    await t.tap(find.text('Surat').last);
+    await tunggu(t);
+    expect(find.text('Antrean Kadus'), findsOneWidget);
+    await t.tap(find.text('I KETUT BUDI · KAJA'));
+    await tunggu(t);
+    expect(find.text('Warung Kopi Budi'), findsOneWidget);
+    expect(find.text('KTP Budi'), findsOneWidget);
+
+    await t.tap(find.text('Setujui'));
+    await tunggu(t);
+    await t.enterText(find.widgetWithText(TextField, 'Nomor surat pengantar *'), '012/KAJA/XII/2026');
+    await tunggu(t, 2);
+    await t.tap(find.text('Setujui & teruskan ke kantor desa'));
+    await tunggu(t);
+    final d = kiriman['setujui'] as Map;
+    expect(d['nomor_pengantar'], '012/KAJA/XII/2026');
+    expect(d['tanggal_pengantar'], matches(RegExp(r'^\d\d-\d\d-\d{4}$')));
+    expect(find.text('Disetujui'), findsOneWidget);
+    await t.tap(find.text('Oke'));
+    await tunggu(t);
+  });
+
+  testWidgets('kadus: tolak dengan alasan', (t) async {
+    await buka(t);
+    await t.tap(find.text('Surat').last);
+    await tunggu(t);
+    await t.tap(find.text('I KETUT BUDI · KAJA'));
+    await tunggu(t);
+    await t.tap(find.text('Tolak'));
+    await tunggu(t);
+    await t.enterText(find.widgetWithText(TextField, 'Alasan *'), 'KTP buram, mohon unggah ulang');
+    await tunggu(t, 2);
+    await t.tap(find.text('Tolak permohonan').last);
+    await tunggu(t);
+    expect(kiriman['tolak'], {'alasan': 'KTP buram, mohon unggah ulang'});
+  });
+
+  testWidgets('admin e-Surat: siap TTE -> tandai sudah dikirim', (t) async {
+    await buka(t);
+    await t.tap(find.text('Surat').last);
+    await tunggu(t);
+    await t.tap(find.text('e-Surat'));
+    await tunggu(t);
+    await t.tap(find.text('470/12/KKR/2026'));
+    await tunggu(t);
+    expect(find.text('Unggah ke e-Surat'), findsOneWidget);
+    expect(find.text('Unggah PDF ber-TTE'), findsOneWidget);
+    await t.tap(find.text('Tandai sudah dikirim ke e-Surat'));
+    await tunggu(t);
+    await t.tap(find.text('Sudah'));
+    await tunggu(t);
+    expect(kiriman['tandai'], isTrue);
+  });
+
+  testWidgets('kehadiran: di luar radius ditolak, lalu absen masuk berhasil', (t) async {
+    ambilLokasi = () async => (lat: -9.5, lng: 115.1, akurasi: 10.0);
+    await buka(t);
+    await t.tap(find.text('Kehadiran').last);
+    await tunggu(t);
+    expect(find.text('Absen masuk'), findsOneWidget);
+    expect(find.text('7 dari 8 hari kerja'), findsOneWidget);
+
+    await t.tap(find.text('Absen masuk'));
+    await tunggu(t);
+    expect(find.text('Absen belum berhasil'), findsOneWidget);
+    expect(find.textContaining('radius 100 m'), findsWidgets);
+    await t.tap(find.text('Mengerti'));
+    await tunggu(t);
+
+    ambilLokasi = () async => (lat: -8.6, lng: 115.1, akurasi: 8.0);
+    await t.tap(find.text('Absen masuk'));
+    await tunggu(t);
+    final m = kiriman['masuk'] as Map;
+    expect(m['lat'], -8.6);
+    expect(m['akurasi'], 8.0);
+    expect(find.text('Selamat bekerja!'), findsOneWidget);
+    await t.tap(find.text('Oke'));
+    await tunggu(t);
+    expect(find.text('Absen keluar'), findsOneWidget);
+    expect(find.text('Hadir sejak 07.59'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('profil: ganti kata sandi memakai token baru', (t) async {
+    await buka(t);
+    await t.tap(find.text('Profil').last);
+    await tunggu(t);
+    await t.tap(find.text('Ganti kata sandi'));
+    await tunggu(t);
+    await t.enterText(find.widgetWithText(TextField, 'Kata sandi lama'), 'Lama#2025');
+    await t.enterText(find.widgetWithText(TextField, 'Kata sandi baru'), 'Baru#2026x');
+    await t.enterText(find.widgetWithText(TextField, 'Ulangi kata sandi baru'), 'Baru#2026x');
+    await tunggu(t, 2);
+    await t.tap(find.text('Simpan kata sandi'));
+    await tunggu(t);
+    expect((kiriman['sandi'] as Map)['sandi_baru'], 'Baru#2026x');
+    expect(await simpan.baca('token'), 'staf-baru');
+  });
+}

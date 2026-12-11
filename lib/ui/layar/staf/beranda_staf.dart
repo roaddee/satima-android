@@ -8,6 +8,8 @@ import '../../../core/tema.dart';
 import '../../../models/akun.dart';
 import '../../komponen/komponen.dart';
 import '../umum/profil.dart';
+import 'kehadiran_staf.dart';
+import 'surat/tab_surat_staf.dart';
 
 /// Kerangka aplikasi perangkat desa: Beranda, Surat, Kehadiran, Profil.
 class BerandaStaf extends StatefulWidget {
@@ -19,23 +21,25 @@ class BerandaStaf extends StatefulWidget {
 
 class _BerandaStafState extends State<BerandaStaf> {
   int _tab = 0;
+  final _kunciBeranda = GlobalKey<_TabBerandaState>();
+  final _kunciSurat = GlobalKey<TabSuratStafState>();
+  final _kunciKehadiran = GlobalKey<TabKehadiranStafState>();
+
+  void _keTab(int i) {
+    setState(() => _tab = i);
+    if (i == 0) _kunciBeranda.currentState?._muat();
+    if (i == 1) _kunciSurat.currentState?.muat();
+    if (i == 2) _kunciKehadiran.currentState?.muat();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     body: IndexedStack(
       index: _tab,
       children: [
-        const _TabBeranda(),
-        _Segera(
-          judul: 'Persuratan',
-          ikon: Icons.inventory_2_rounded,
-          isi: 'Antrean Kepala Dusun, daftar surat e-Surat, unggah PDF ber-TTE, dan arsip akan tampil di sini.',
-        ),
-        _Segera(
-          judul: 'Kehadiran',
-          ikon: Icons.fingerprint_rounded,
-          isi: 'Absen masuk dan keluar dengan lokasi GPS, riwayat, dan rekap bulanan akan tampil di sini.',
-        ),
+        _TabBeranda(key: _kunciBeranda, keTab: _keTab),
+        TabSuratStaf(key: _kunciSurat),
+        TabKehadiranStaf(key: _kunciKehadiran),
         const LayarProfil(),
       ],
     ),
@@ -43,28 +47,12 @@ class _BerandaStafState extends State<BerandaStaf> {
       decoration: BoxDecoration(boxShadow: bayanganLembut()),
       child: NavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: _keTab,
         destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Beranda',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined),
-            selectedIcon: Icon(Icons.inventory_2_rounded),
-            label: 'Surat',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.fingerprint_outlined),
-            selectedIcon: Icon(Icons.fingerprint_rounded),
-            label: 'Kehadiran',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Profil',
-          ),
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Beranda'),
+          NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2_rounded), label: 'Surat'),
+          NavigationDestination(icon: Icon(Icons.fingerprint_outlined), selectedIcon: Icon(Icons.fingerprint_rounded), label: 'Kehadiran'),
+          NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Profil'),
         ],
       ),
     ),
@@ -72,7 +60,9 @@ class _BerandaStafState extends State<BerandaStaf> {
 }
 
 class _TabBeranda extends StatefulWidget {
-  const _TabBeranda();
+  const _TabBeranda({super.key, required this.keTab});
+
+  final void Function(int) keTab;
 
   @override
   State<_TabBeranda> createState() => _TabBerandaState();
@@ -159,7 +149,7 @@ class _TabBerandaState extends State<_TabBeranda> {
                     ),
                     const SizedBox(height: 20),
                     Muncul(
-                      child: _KartuKehadiran(data: _data, kehadiran: kehadiran, galat: _galat),
+                      child: _KartuKehadiran(data: _data, kehadiran: kehadiran, galat: _galat, onTap: () => widget.keTab(2)),
                     ),
                   ],
                 ),
@@ -192,18 +182,20 @@ class _TabBerandaState extends State<_TabBeranda> {
                         'Menunggu persetujuan Kadus',
                         surat['antrean_kadus'],
                         Warna.oranye,
+                        () => widget.keTab(1),
                       ),
                     if (surat.containsKey('antrean_admin'))
-                      _Hitungan(Icons.inbox_rounded, 'Antrean kantor desa', surat['antrean_admin'], Warna.langit),
+                      _Hitungan(Icons.inbox_rounded, 'Antrean kantor desa', surat['antrean_admin'], Warna.langit, () => widget.keTab(1)),
                     if (surat.containsKey('siap_tte'))
                       _Hitungan(
                         Icons.upload_file_rounded,
                         'Siap dikirim ke e\u2011Surat',
                         surat['siap_tte'],
                         Warna.ungu,
+                        () => widget.keTab(1),
                       ),
                     if (surat.containsKey('dikirim_tte'))
-                      _Hitungan(Icons.hourglass_top_rounded, 'Menunggu TTE', surat['dikirim_tte'], Warna.zamrud),
+                      _Hitungan(Icons.hourglass_top_rounded, 'Menunggu TTE', surat['dikirim_tte'], Warna.zamrud, () => widget.keTab(1)),
                   ],
                 ),
               ),
@@ -249,7 +241,9 @@ class _CipPutih extends StatelessWidget {
 }
 
 class _KartuKehadiran extends StatelessWidget {
-  const _KartuKehadiran({required this.data, required this.kehadiran, required this.galat});
+  const _KartuKehadiran({required this.data, required this.kehadiran, required this.galat, required this.onTap});
+
+  final VoidCallback onTap;
 
   final Map<String, dynamic>? data;
   final Map<String, dynamic>? kehadiran;
@@ -292,7 +286,7 @@ class _KartuKehadiran extends StatelessWidget {
         : (Warna.teksRedup, Icons.event_busy_rounded, 'Absen belum dibuka');
 
     return Kartu(
-      onTap: () => tampilkanSegera(context, 'Absen GPS', ikon: Icons.fingerprint_rounded),
+      onTap: onTap,
       child: Row(
         children: [
           Container(
@@ -308,12 +302,7 @@ class _KartuKehadiran extends StatelessWidget {
               children: [
                 const Text(
                   'KEHADIRAN HARI INI',
-                  style: TextStyle(
-                    color: Warna.teksRedup,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
-                  ),
+                  style: TextStyle(color: Warna.teksRedup, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6),
                 ),
                 const SizedBox(height: 2),
                 Text(judul, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
@@ -341,7 +330,9 @@ String? teksAtauNull(Object? v) {
 }
 
 class _Hitungan extends StatelessWidget {
-  const _Hitungan(this.ikon, this.label, this.nilai, this.warna);
+  const _Hitungan(this.ikon, this.label, this.nilai, this.warna, this.onTap);
+
+  final VoidCallback onTap;
 
   final IconData ikon;
   final String label;
@@ -351,7 +342,7 @@ class _Hitungan extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Kartu(
     padding: const EdgeInsets.all(16),
-    onTap: () => tampilkanSegera(context, 'Persuratan', ikon: ikon),
+    onTap: onTap,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -372,42 +363,6 @@ class _Hitungan extends StatelessWidget {
         const Spacer(),
         Text(label, maxLines: 2, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, height: 1.3)),
       ],
-    ),
-  );
-}
-
-class _Segera extends StatelessWidget {
-  const _Segera({required this.judul, required this.ikon, required this.isi});
-
-  final String judul, isi;
-  final IconData ikon;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(judul)),
-    body: Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 120,
-              height: 120,
-              decoration: BoxDecoration(color: Warna.mint, shape: BoxShape.circle, boxShadow: bayanganLembut()),
-              child: Icon(ikon, color: Warna.zamrud, size: 56),
-            ),
-            const SizedBox(height: 24),
-            Text('Segera hadir', style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            Text(
-              isi,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Warna.teksRedup),
-            ),
-          ],
-        ),
-      ),
     ),
   );
 }
