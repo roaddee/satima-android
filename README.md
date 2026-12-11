@@ -39,3 +39,37 @@ Struktur:
 - `test/` – uji unit & alur (dengan server tiruan).
 
 Huruf Plus Jakarta Sans dirilis dengan SIL Open Font License (`assets/lisensi/`).
+
+## Kunci tanda tangan rilis
+
+APK dari GitHub Actions ditandatangani kunci rilis bila 4 *repository secret* berikut diisi
+(Settings → Secrets and variables → Actions). Tanpa itu, APK memakai kunci debug yang berbeda
+tiap build, sehingga warga harus menghapus aplikasi sebelum memasang versi baru.
+
+1. Buat kunci sekali saja di komputer yang ada Java (mis. bawaan Android Studio):
+
+   ```
+   keytool -genkeypair -v -keystore satima-rilis.jks -alias satima -keyalg RSA -keysize 4096 -validity 10950
+   ```
+
+   Simpan `satima-rilis.jks` dan sandinya di tempat aman. Bila hilang, aplikasi warga tidak bisa diperbarui.
+2. Ubah kunci menjadi teks base64:
+   - Windows (PowerShell): `[Convert]::ToBase64String([IO.File]::ReadAllBytes("satima-rilis.jks")) | Set-Clipboard`
+   - Linux/macOS: `base64 -w0 satima-rilis.jks`
+3. Isi secret:
+
+   | Name | Isi |
+   |---|---|
+   | `ANDROID_KEYSTORE_BASE64` | teks base64 dari langkah 2 |
+   | `ANDROID_KEYSTORE_PASSWORD` | sandi keystore |
+   | `ANDROID_KEY_ALIAS` | `satima` |
+   | `ANDROID_KEY_PASSWORD` | sandi kunci (sama bila tidak dibedakan) |
+
+Untuk membangun rilis di komputer sendiri, buat `android/key.properties` (tidak ikut git):
+
+```
+storeFile=C:/jalur/ke/satima-rilis.jks
+storePassword=...
+keyAlias=satima
+keyPassword=...
+```
