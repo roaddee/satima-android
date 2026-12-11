@@ -56,7 +56,7 @@ void main() {
   testWidgets('warga: sambutan -> server -> masuk -> wajib ganti PIN -> beranda', (t) async {
     await t.binding.setSurfaceSize(const Size(360, 740));
     var pinDiganti = false;
-    server..atur('POST /auth/warga', 201, {
+    server.atur('POST /auth/warga', 201, {
       'data': {'token': 'terbatas', 'tipe': 'warga', 'wajib_ganti_pin': true},
     });
     server.rute['GET /auth/saya'] = (o) => (
