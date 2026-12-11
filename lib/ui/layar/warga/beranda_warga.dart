@@ -8,6 +8,8 @@ import '../../../core/tema.dart';
 import '../../../models/ringkas.dart';
 import '../../komponen/komponen.dart';
 import '../umum/profil.dart';
+import 'dokumen/daftar_dokumen.dart';
+import 'surat/tab_surat.dart';
 
 /// Kerangka aplikasi warga: Beranda, Surat, Kabar, Profil.
 class BerandaWarga extends StatefulWidget {
@@ -19,18 +21,36 @@ class BerandaWarga extends StatefulWidget {
 
 class _BerandaWargaState extends State<BerandaWarga> {
   int _tab = 0;
+  final _kunciBeranda = GlobalKey<_TabBerandaState>();
+  final _kunciSurat = GlobalKey<TabSuratState>();
+
+  void _keTab(int i) {
+    setState(() => _tab = i);
+    if (i == 0) _kunciBeranda.currentState?._muat();
+    if (i == 1) _kunciSurat.currentState?.muat();
+  }
+
+  void _aksi(String layanan) {
+    switch (layanan) {
+      case 'Surat':
+        _keTab(1);
+      case 'Ajukan':
+        _keTab(1);
+        WidgetsBinding.instance.addPostFrameCallback((_) => _kunciSurat.currentState?.ajukan());
+      case 'Dokumen':
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LayarDokumen()));
+      default:
+        tampilkanSegera(context, layanan, ikon: _ikonLayanan[layanan] ?? Icons.rocket_launch_rounded);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     body: IndexedStack(
       index: _tab,
       children: [
-        _TabBeranda(keTab: (i) => setState(() => _tab = i)),
-        const _TabSegera(
-          judul: 'Surat Saya',
-          ikon: Icons.description_rounded,
-          isi: 'Ajukan surat, lacak posisinya, dan unduh PDF ber-TTE langsung dari sini.',
-        ),
+        _TabBeranda(key: _kunciBeranda, keTab: _keTab, aksi: _aksi),
+        TabSurat(key: _kunciSurat),
         const _TabSegera(
           judul: 'Kabar Desa',
           ikon: Icons.newspaper_rounded,
@@ -43,7 +63,7 @@ class _BerandaWargaState extends State<BerandaWarga> {
       decoration: BoxDecoration(boxShadow: bayanganLembut()),
       child: NavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: _keTab,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
@@ -72,9 +92,10 @@ class _BerandaWargaState extends State<BerandaWarga> {
 }
 
 class _TabBeranda extends StatefulWidget {
-  const _TabBeranda({required this.keTab});
+  const _TabBeranda({super.key, required this.keTab, required this.aksi});
 
   final ValueChanged<int> keTab;
+  final ValueChanged<String> aksi;
 
   @override
   State<_TabBeranda> createState() => _TabBerandaState();
@@ -137,7 +158,10 @@ class _TabBerandaState extends State<_TabBeranda> {
                   ikon: l.$1,
                   label: l.$2,
                   warna: l.$3,
-                  onTap: () => tampilkanSegera(c, l.$2, ikon: l.$1),
+                  onTap: () {
+                    Navigator.pop(c);
+                    widget.aksi(l.$2);
+                  },
                 ),
             ],
           ),
@@ -216,7 +240,10 @@ class _TabBerandaState extends State<_TabBeranda> {
                     ),
                     const SizedBox(height: 22),
                     Muncul(
-                      child: _KartuSurat(aktif: aktif, onBuka: () => widget.keTab(1)),
+                      child: _KartuSurat(
+                        aktif: aktif,
+                        onBuka: () => widget.aksi(aktif?.isEmpty ?? false ? 'Ajukan' : 'Surat'),
+                      ),
                     ),
                   ],
                 ),
@@ -235,12 +262,7 @@ class _TabBerandaState extends State<_TabBeranda> {
                 childAspectRatio: 0.82,
                 children: [
                   for (final l in _layananUtama)
-                    IkonLayanan(
-                      ikon: l.$1,
-                      label: l.$2,
-                      warna: l.$3,
-                      onTap: () => tampilkanSegera(context, l.$2, ikon: l.$1),
-                    ),
+                    IkonLayanan(ikon: l.$1, label: l.$2, warna: l.$3, onTap: () => widget.aksi(l.$2)),
                   IkonLayanan(ikon: Icons.grid_view_rounded, label: 'Lainnya', warna: Warna.teksRedup, onTap: _lainnya),
                 ],
               ),
@@ -283,6 +305,10 @@ class _TabBerandaState extends State<_TabBeranda> {
     );
   }
 }
+
+final _ikonLayanan = {
+  for (final l in [..._layananUtama, ..._layananLain]) l.$2: l.$1,
+};
 
 const _layananUtama = <(IconData, String, Color)>[
   (Icons.description_rounded, 'Surat', Warna.zamrud),

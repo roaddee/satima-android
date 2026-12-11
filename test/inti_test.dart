@@ -134,7 +134,7 @@ void main() {
         'posisi': {'label': 'x', 'langkah': langkah},
       });
       expect(p(1, 1).aktif, isTrue);
-      expect(p(0, 1).aktif, isTrue);
+      expect(p(0, 0).aktif, isTrue);
       expect(p(4, 4).aktif, isFalse);
       expect(p(5, 0).aktif, isFalse);
     });
