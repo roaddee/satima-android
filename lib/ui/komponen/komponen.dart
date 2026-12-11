@@ -388,3 +388,62 @@ class LatarAtas extends StatelessWidget {
     ],
   );
 }
+
+/// Gambar dari server dengan latar gradien saat memuat/gagal.
+class GambarJaringan extends StatelessWidget {
+  const GambarJaringan({super.key, required this.url, this.fit = BoxFit.cover, this.ikon = Icons.image_rounded});
+
+  final String? url;
+  final BoxFit fit;
+  final IconData ikon;
+
+  @override
+  Widget build(BuildContext context) {
+    final kosong = DecoratedBox(
+      decoration: const BoxDecoration(gradient: Warna.gradienUtama),
+      child: Center(child: Icon(ikon, color: Colors.white38, size: 36)),
+    );
+    if (url == null) return kosong;
+    return CachedNetworkImage(
+      imageUrl: url!,
+      fit: fit,
+      fadeInDuration: const Duration(milliseconds: 250),
+      placeholder: (_, _) => Container(color: Warna.mint),
+      errorWidget: (_, _, _) => kosong,
+    );
+  }
+}
+
+/// Pil pilihan (filter kategori).
+class PilPilihan extends StatelessWidget {
+  const PilPilihan({super.key, required this.label, required this.aktif, required this.onTap});
+
+  final String label;
+  final bool aktif;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 8),
+    child: Material(
+      color: aktif ? Warna.zamrud : Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: aktif ? Warna.zamrud : Warna.garis),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: aktif ? Colors.white : Warna.teks),
+          ),
+        ),
+      ),
+    ),
+  );
+}

@@ -8,6 +8,7 @@ import '../../../core/tema.dart';
 import '../../../models/ringkas.dart';
 import '../../komponen/komponen.dart';
 import '../umum/profil.dart';
+import '../info/tab_kabar.dart';
 import 'dokumen/daftar_dokumen.dart';
 import 'surat/tab_surat.dart';
 
@@ -23,11 +24,13 @@ class _BerandaWargaState extends State<BerandaWarga> {
   int _tab = 0;
   final _kunciBeranda = GlobalKey<_TabBerandaState>();
   final _kunciSurat = GlobalKey<TabSuratState>();
+  final _kunciKabar = GlobalKey<TabKabarState>();
 
   void _keTab(int i) {
     setState(() => _tab = i);
     if (i == 0) _kunciBeranda.currentState?._muat();
     if (i == 1) _kunciSurat.currentState?.muat();
+    if (i == 2) _kunciKabar.currentState?.muat();
   }
 
   void _aksi(String layanan) {
@@ -40,6 +43,7 @@ class _BerandaWargaState extends State<BerandaWarga> {
       case 'Dokumen':
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LayarDokumen()));
       default:
+        if (bukaInfo(context, layanan)) return;
         tampilkanSegera(context, layanan, ikon: _ikonLayanan[layanan] ?? Icons.rocket_launch_rounded);
     }
   }
@@ -51,11 +55,7 @@ class _BerandaWargaState extends State<BerandaWarga> {
       children: [
         _TabBeranda(key: _kunciBeranda, keTab: _keTab, aksi: _aksi),
         TabSurat(key: _kunciSurat),
-        const _TabSegera(
-          judul: 'Kabar Desa',
-          ikon: Icons.newspaper_rounded,
-          isi: 'Berita, agenda, galeri, dan pembangunan desa akan tampil lengkap di sini.',
-        ),
+        TabKabar(key: _kunciKabar),
         const LayarProfil(),
       ],
     ),
@@ -274,7 +274,7 @@ class _TabBerandaState extends State<_TabBeranda> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: _BannerPerangkat(
-                onTap: () => tampilkanSegera(context, 'Perangkat Desa', ikon: Icons.groups_rounded),
+                onTap: () => bukaInfo(context, 'Perangkat'),
               ),
             ),
           ),
@@ -295,7 +295,7 @@ class _TabBerandaState extends State<_TabBeranda> {
                     separatorBuilder: (_, _) => const SizedBox(width: 14),
                     itemBuilder: (_, i) => _KartuArtikel(
                       a: _artikel![i],
-                      onTap: () => tampilkanSegera(context, 'Baca kabar lengkap', ikon: Icons.newspaper_rounded),
+                      onTap: () => bukaArtikel(context, _artikel![i].id),
                     ),
                   ),
           ),
@@ -597,41 +597,5 @@ class _GambarKosong extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     decoration: const BoxDecoration(gradient: Warna.gradienUtama),
     child: const Center(child: Icon(Icons.image_rounded, color: Colors.white38, size: 40)),
-  );
-}
-
-class _TabSegera extends StatelessWidget {
-  const _TabSegera({required this.judul, required this.ikon, required this.isi});
-
-  final String judul, isi;
-  final IconData ikon;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(judul)),
-    body: Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 120,
-              height: 120,
-              decoration: BoxDecoration(color: Warna.mint, shape: BoxShape.circle, boxShadow: bayanganLembut()),
-              child: Icon(ikon, color: Warna.zamrud, size: 56),
-            ),
-            const SizedBox(height: 24),
-            Text('Segera hadir', style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            Text(
-              isi,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Warna.teksRedup),
-            ),
-          ],
-        ),
-      ),
-    ),
   );
 }

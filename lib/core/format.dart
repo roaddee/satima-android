@@ -50,3 +50,19 @@ String jam(String? s) {
   final p = s.split(':');
   return p.length >= 2 ? '${p[0].padLeft(2, '0')}.${p[1]}' : s;
 }
+
+/// 1250000 -> "Rp 1.250.000"
+String rupiah(num? n) {
+  if (n == null) return '-';
+  final s = n.round().abs().toString();
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write('.');
+    b.write(s[i]);
+  }
+  return '${n < 0 ? '-' : ''}Rp $b';
+}
+
+/// Nama bulan pendek & hari untuk kalender kecil.
+String bulanPendek(DateTime t) => _bulan[t.month - 1].substring(0, 3).toUpperCase();
+String namaHari(DateTime t) => _hari[t.weekday - 1];
