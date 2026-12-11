@@ -10,6 +10,10 @@ import '../../komponen/komponen.dart';
 import '../umum/profil.dart';
 import '../info/tab_kabar.dart';
 import 'dokumen/daftar_dokumen.dart';
+import 'layanan/bantuan.dart';
+import 'layanan/kehadiran.dart';
+import 'layanan/pengaduan.dart';
+import 'layanan/pesan.dart';
 import 'surat/tab_surat.dart';
 
 /// Kerangka aplikasi warga: Beranda, Surat, Kabar, Profil.
@@ -33,6 +37,8 @@ class _BerandaWargaState extends State<BerandaWarga> {
     if (i == 2) _kunciKabar.currentState?.muat();
   }
 
+  void _buka(Widget layar) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => layar));
+
   void _aksi(String layanan) {
     switch (layanan) {
       case 'Surat':
@@ -42,6 +48,14 @@ class _BerandaWargaState extends State<BerandaWarga> {
         WidgetsBinding.instance.addPostFrameCallback((_) => _kunciSurat.currentState?.ajukan());
       case 'Dokumen':
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LayarDokumen()));
+      case 'Bantuan':
+        _buka(const LayarBantuan());
+      case 'Pengaduan':
+        _buka(const LayarPengaduan());
+      case 'Pesan':
+        _buka(const LayarPesan());
+      case 'Kehadiran':
+        _buka(const LayarKehadiranPerangkat());
       default:
         if (bukaInfo(context, layanan)) return;
         tampilkanSegera(context, layanan, ikon: _ikonLayanan[layanan] ?? Icons.rocket_launch_rounded);
@@ -212,7 +226,7 @@ class _TabBerandaState extends State<_TabBeranda> {
                         ),
                         _TombolBulat(
                           ikon: Icons.mail_rounded,
-                          onTap: () => tampilkanSegera(context, 'Pesan', ikon: Icons.mail_rounded),
+                          onTap: () => widget.aksi('Pesan'),
                         ),
                       ],
                     ),

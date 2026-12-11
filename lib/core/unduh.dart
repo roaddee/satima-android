@@ -7,16 +7,36 @@ import 'package:share_plus/share_plus.dart';
 
 import 'api.dart';
 
+String _aman(String nama) => nama.replaceAll(RegExp(r'[^A-Za-z0-9._ -]'), '_');
+
+/// Nama berkas dari `Content-Disposition` (bila ada).
+String? namaDariHeader(String? cd) {
+  if (cd == null) return null;
+  final m = RegExp(r'''filename\*?=(?:UTF-8'')?"?([^";]+)"?''', caseSensitive: false).firstMatch(cd);
+  final n = m == null ? null : Uri.decodeComponent(m.group(1)!.trim());
+  return n == null || n.isEmpty ? null : n.split('/').last;
+}
+
 /// Unduh berkas ber-token ke folder aplikasi. Mengembalikan jalur berkas.
-Future<String> unduhBerkas(SatimaApi api, String jalur, String namaBerkas, {void Function(double)? kemajuan}) async {
+/// Bila [namaServer] true, nama berkas dari server dipakai (ekstensi ikut), [namaBerkas] sebagai cadangan.
+Future<String> unduhBerkas(
+  SatimaApi api,
+  String jalur,
+  String namaBerkas, {
+  void Function(double)? kemajuan,
+  bool namaServer = false,
+}) async {
   final folder = await getApplicationDocumentsDirectory();
-  final aman = namaBerkas.replaceAll(RegExp(r'[^A-Za-z0-9._ -]'), '_');
-  final tujuan = '${folder.path}/unduhan/$aman';
+  var tujuan = '${folder.path}/unduhan/${_aman(namaBerkas)}';
   await Directory('${folder.path}/unduhan').create(recursive: true);
   try {
     await api.dio.download(
       jalur,
-      tujuan,
+      (Headers h) {
+        final n = namaServer ? namaDariHeader(h.value('content-disposition')) : null;
+        if (n != null) tujuan = '${folder.path}/unduhan/${_aman(n)}';
+        return tujuan;
+      },
       options: Options(headers: {'Accept': '*/*'}),
       onReceiveProgress: (n, total) {
         if (total > 0) kemajuan?.call(n / total);

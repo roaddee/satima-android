@@ -52,20 +52,25 @@ class Akun {
     return bersih[0].toUpperCase() + bersih.substring(1).toLowerCase();
   }
 
-  String get inisial {
-    final kata = _kataTanpaAwalan;
-    if (kata.isEmpty) return '?';
-    if (kata.length == 1) return kata.first[0].toUpperCase();
-    return (kata.first[0] + kata.last[0]).toUpperCase();
-  }
+  String get inisial => inisialNama(nama);
 
-  static const _awalan = {'i', 'ni', 'ida', 'gusti', 'anak', 'agung', 'ag', 'a.a.', 'dr.', 'drs.', 'h.', 'hj.'};
+  List<String> get _kataTanpaAwalan => _kataNama(nama);
+}
 
-  List<String> get _kataTanpaAwalan {
-    final kata = nama.split(RegExp(r'\s+')).where((k) => k.isNotEmpty).toList();
-    final sisa = kata.where((k) => !_awalan.contains(k.toLowerCase())).toList();
-    return sisa.isEmpty ? kata : sisa;
-  }
+const _awalan = {'i', 'ni', 'ida', 'gusti', 'anak', 'agung', 'ag', 'a.a.', 'dr.', 'drs.', 'h.', 'hj.'};
+
+List<String> _kataNama(String nama) {
+  final kata = nama.split(RegExp(r'\s+')).where((k) => k.isNotEmpty).toList();
+  final sisa = kata.where((k) => !_awalan.contains(k.toLowerCase())).toList();
+  return sisa.isEmpty ? kata : sisa;
+}
+
+/// Inisial nama, melewati awalan Bali/gelar ("I Ketut Budi" -> "KB").
+String inisialNama(String nama) {
+  final kata = _kataNama(nama);
+  if (kata.isEmpty) return '?';
+  if (kata.length == 1) return kata.first[0].toUpperCase();
+  return (kata.first[0] + kata.last[0]).toUpperCase();
 }
 
 /// Label ramah untuk peran staf.
