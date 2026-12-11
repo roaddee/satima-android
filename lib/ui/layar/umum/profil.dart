@@ -5,6 +5,8 @@ import '../../../core/sesi.dart';
 import '../../../core/tema.dart';
 import '../../../models/akun.dart';
 import '../../komponen/komponen.dart';
+import '../warga/profil/biodata.dart';
+import '../warga/profil/penilaian.dart';
 import 'ganti_pin.dart';
 import 'tentang.dart';
 
@@ -76,12 +78,12 @@ class LayarProfil extends StatelessWidget {
           _Grup(
             judul: 'Data saya',
             item: [
-              _Item(Icons.badge_rounded, 'Biodata', Warna.langit, () => tampilkanSegera(context, 'Biodata')),
+              _Item(Icons.badge_rounded, 'Biodata', Warna.langit, () => _buka(context, const LayarBiodata())),
               _Item(
                 Icons.family_restroom_rounded,
                 'Kartu Keluarga',
                 Warna.ungu,
-                () => tampilkanSegera(context, 'Kartu Keluarga'),
+                () => _buka(context, const LayarBiodata(awalKeluarga: true)),
               ),
               _Item(Icons.pin_rounded, 'Ganti PIN', Warna.oranye, () {
                 Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LayarGantiPin()));
@@ -90,7 +92,7 @@ class LayarProfil extends StatelessWidget {
                 Icons.star_rounded,
                 'Beri penilaian layanan',
                 Warna.emas,
-                () => tampilkanSegera(context, 'Penilaian layanan'),
+                () => tampilkanPenilaian(context),
               ),
             ],
           ),
@@ -126,6 +128,8 @@ class LayarProfil extends StatelessWidget {
     );
   }
 }
+
+void _buka(BuildContext context, Widget layar) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => layar));
 
 /// "5103020000000003" -> "5103 •••• •••• 0003"
 String samarkanNik(String? nik) {

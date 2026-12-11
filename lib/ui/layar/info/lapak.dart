@@ -8,10 +8,12 @@ import '../../../core/format.dart';
 import '../../../core/sesi.dart';
 import '../../../core/tautan.dart';
 import '../../../core/tema.dart';
+import '../../../models/akun.dart' show TipeAkun, inisialNama;
 import '../../../models/info.dart';
 import '../../komponen/daftar_berhalaman.dart';
 import '../../komponen/komponen.dart';
 import '../../komponen/surat_komponen.dart';
+import '../warga/layanan/lapak_saya.dart';
 import 'galeri.dart';
 
 /// Lapak desa: produk UMKM warga, filter kategori & cari, pesan lewat WhatsApp.
@@ -64,7 +66,20 @@ class _LayarLapakState extends State<LayarLapak> {
   Widget build(BuildContext context) {
     final api = context.read<Sesi>().api;
     return Scaffold(
-      appBar: AppBar(title: const Text('Lapak desa')),
+      appBar: AppBar(
+        title: const Text('Lapak desa'),
+        actions: [
+          if (context.read<Sesi>().akun?.tipe == TipeAkun.warga)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: TextButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LayarLapakSaya())),
+                icon: const Icon(Icons.store_mall_directory_rounded),
+                label: const Text('Lapak saya'),
+              ),
+            ),
+        ],
+      ),
       body: DaftarBerhalaman<Produk>(
         key: _kunci,
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
@@ -308,7 +323,7 @@ class _LayarDetailProdukState extends State<LayarDetailProduk> {
                   padding: const EdgeInsets.all(14),
                   child: Row(
                     children: [
-                      AvatarInisial(inisial: _inisial(p.pelapak), ukuran: 46),
+                      AvatarInisial(inisial: inisialNama(p.pelapak ?? 'Pelapak'), ukuran: 46),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -354,8 +369,3 @@ class _LayarDetailProdukState extends State<LayarDetailProduk> {
   }
 }
 
-String _inisial(String? nama) {
-  final k = (nama ?? '').trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
-  if (k.isEmpty) return 'P';
-  return k.take(2).map((s) => s[0].toUpperCase()).join();
-}
