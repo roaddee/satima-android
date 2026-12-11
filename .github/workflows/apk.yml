@@ -1,0 +1,71 @@
+name: Uji & bangun APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+
+      - name: Ambil paket
+        run: flutter pub get
+
+      - name: Analisis kode
+        run: flutter analyze
+
+      - name: Uji otomatis
+        run: flutter test
+
+      - name: Bangun APK
+        run: flutter build apk --release --build-number=${{ github.run_number }}
+
+      - name: Beri nama APK
+        id: apk
+        run: |
+          versi=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          nama="satima-${versi}-b${{ github.run_number }}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$nama"
+          echo "nama=$nama" >> "$GITHUB_OUTPUT"
+          echo "versi=$versi" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.nama }}
+          path: ${{ steps.apk.outputs.nama }}
+          retention-days: 30
+
+      - name: Rilis uji (hanya main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.apk.outputs.versi }}-b${{ github.run_number }}
+          name: Satima ${{ steps.apk.outputs.versi }} (build ${{ github.run_number }})
+          prerelease: true
+          files: ${{ steps.apk.outputs.nama }}
+          body: |
+            APK uji dari commit ${{ github.sha }}.
+            Unduh berkas .apk di bawah ini lewat HP, lalu pasang (izinkan "instal dari sumber tidak dikenal").

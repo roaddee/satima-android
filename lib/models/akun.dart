@@ -1,0 +1,78 @@
+import 'info_desa.dart' show teks;
+
+enum TipeAkun { warga, staf }
+
+/// Jawaban `GET /auth/saya`.
+class Akun {
+  Akun({
+    required this.tipe,
+    required this.nama,
+    this.nik,
+    this.username,
+    this.peran = const [],
+    this.dusun = const [],
+    this.wajibGantiPin = false,
+  });
+
+  factory Akun.dariJson(Map<String, dynamic> j) => Akun(
+    tipe: j['tipe'] == 'staf' ? TipeAkun.staf : TipeAkun.warga,
+    nama: teks(j['nama']) ?? '-',
+    nik: teks(j['nik']),
+    username: teks(j['username']),
+    peran: [for (final p in (j['peran'] as List? ?? const [])) '$p'],
+    dusun: [for (final d in (j['dusun'] as List? ?? const [])) '$d'],
+    wajibGantiPin: j['wajib_ganti_pin'] == true,
+  );
+
+  Map<String, dynamic> keJson() => {
+    'tipe': tipe.name,
+    'nama': nama,
+    'nik': nik,
+    'username': username,
+    'peran': peran,
+    'dusun': dusun,
+    'wajib_ganti_pin': wajibGantiPin,
+  };
+
+  final TipeAkun tipe;
+  final String nama;
+  final String? nik, username;
+  final List<String> peran, dusun;
+  final bool wajibGantiPin;
+
+  bool punya(String p) => peran.contains(p);
+
+  /// Nama panggilan: kata pertama, huruf kapital di awal ("I KETUT BUDI" -> "Ketut" bila diawali I/Ni/Ida).
+  String get panggilan {
+    final kata = _kataTanpaAwalan;
+    if (kata.isEmpty) return nama;
+    final pilih = kata.first;
+    final bersih = pilih.replaceAll(RegExp(r'[^A-Za-z\-]'), '');
+    if (bersih.isEmpty) return pilih;
+    return bersih[0].toUpperCase() + bersih.substring(1).toLowerCase();
+  }
+
+  String get inisial {
+    final kata = _kataTanpaAwalan;
+    if (kata.isEmpty) return '?';
+    if (kata.length == 1) return kata.first[0].toUpperCase();
+    return (kata.first[0] + kata.last[0]).toUpperCase();
+  }
+
+  static const _awalan = {'i', 'ni', 'ida', 'gusti', 'anak', 'agung', 'ag', 'a.a.', 'dr.', 'drs.', 'h.', 'hj.'};
+
+  List<String> get _kataTanpaAwalan {
+    final kata = nama.split(RegExp(r'\s+')).where((k) => k.isNotEmpty).toList();
+    final sisa = kata.where((k) => !_awalan.contains(k.toLowerCase())).toList();
+    return sisa.isEmpty ? kata : sisa;
+  }
+}
+
+/// Label ramah untuk peran staf.
+String labelPeran(String peran) => switch (peran) {
+  'kadus' => 'Kepala Dusun',
+  'admin' => 'Persuratan',
+  'arsip' => 'Arsip TTE',
+  'perangkat' => 'Perangkat Desa',
+  _ => peran,
+};
