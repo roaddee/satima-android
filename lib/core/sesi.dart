@@ -159,6 +159,15 @@ class Sesi extends ChangeNotifier {
     await _terimaToken(data);
   }
 
+  /// Ganti kata sandi perangkat desa; semua token lama dicabut, token baru dipakai.
+  Future<void> gantiSandi(String lama, String baru, String konfirmasi) async {
+    final data = await api.post(
+      '/staf/sandi',
+      data: {'sandi_lama': lama, 'sandi_baru': baru, 'sandi_baru_konfirmasi': konfirmasi},
+    );
+    await _terimaToken(data);
+  }
+
   Future<void> _terimaToken(dynamic data) async {
     final token = data is Map ? data['token'] as String? : null;
     if (token == null) throw ApiException('Jawaban server tidak dikenali.');

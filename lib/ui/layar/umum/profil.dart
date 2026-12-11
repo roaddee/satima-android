@@ -5,6 +5,7 @@ import '../../../core/sesi.dart';
 import '../../../core/tema.dart';
 import '../../../models/akun.dart';
 import '../../komponen/komponen.dart';
+import '../staf/profil_staf.dart';
 import '../warga/profil/biodata.dart';
 import '../warga/profil/penilaian.dart';
 import 'ganti_pin.dart';
@@ -104,13 +105,13 @@ class LayarProfil extends StatelessWidget {
                 Icons.badge_rounded,
                 'Data perangkat desa',
                 Warna.langit,
-                () => tampilkanSegera(context, 'Data perangkat desa'),
+                () => _buka(context, const LayarDataPerangkat()),
               ),
               _Item(
                 Icons.key_rounded,
                 'Ganti kata sandi',
                 Warna.oranye,
-                () => tampilkanSegera(context, 'Ganti kata sandi'),
+                () => _buka(context, const LayarGantiSandi()),
               ),
             ],
           ),
