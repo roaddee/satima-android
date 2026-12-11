@@ -161,6 +161,25 @@ void main() {
     await tunggu(t);
   }
 
+  testWidgets('push: token FCM didaftarkan dan notifikasi yang diketuk membuka tab Surat', (t) async {
+    server.rute['POST /perangkat/fcm'] = (o) {
+      kiriman['fcm'] = o.data;
+      return (200, {'message': 'Token notifikasi tersimpan.'});
+    };
+    await t.binding.setSurfaceSize(const Size(360, 740));
+    final sesi = Sesi(penyimpanan: simpan, buatDio: () => Dio()..httpClientAdapter = server)
+      ..tokenPush = () async => 'fcm-tablet-1';
+    await sesi.mulai();
+    await t.pumpWidget(SatimaApp(sesi: sesi));
+    await tunggu(t);
+    expect(kiriman['fcm'], {'fcm_token': 'fcm-tablet-1', 'platform': 'android'});
+
+    sesi.tujuanPush.value = 'surat';
+    await tunggu(t);
+    expect(find.text('Antrean Kadus'), findsOneWidget);
+    expect(sesi.tujuanPush.value, isNull);
+  });
+
   testWidgets('kadus: buka antrean, lihat rincian, setujui dengan nomor pengantar', (t) async {
     await buka(t);
     await t.tap(find.text('Surat').last);

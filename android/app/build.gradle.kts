@@ -12,6 +12,8 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications memerlukan desugaring pustaka Java.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -29,6 +31,35 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // Firebase (notifikasi push): nilai dibaca dari android/app/google-services.json bila ada, setara plugin
+        // google-services tanpa bergantung pada versinya. Tanpa berkas itu aplikasi tetap jalan tanpa push.
+        val berkasFirebase = file("google-services.json")
+        if (berkasFirebase.exists()) {
+            @Suppress("UNCHECKED_CAST")
+            val json = groovy.json.JsonSlurper().parse(berkasFirebase) as Map<String, Any?>
+            @Suppress("UNCHECKED_CAST")
+            val proyek = json["project_info"] as Map<String, Any?>
+            @Suppress("UNCHECKED_CAST")
+            val klien = (json["client"] as List<Map<String, Any?>>).firstOrNull {
+                val info = it["client_info"] as Map<String, Any?>
+                (info["android_client_info"] as Map<String, Any?>)["package_name"] == "id.satima.satima"
+            } ?: throw GradleException("google-services.json tidak memuat aplikasi Android id.satima.satima")
+            @Suppress("UNCHECKED_CAST")
+            val idAplikasi = (klien["client_info"] as Map<String, Any?>)["mobilesdk_app_id"] as String
+            @Suppress("UNCHECKED_CAST")
+            val kunciApi = (klien["api_key"] as List<Map<String, Any?>>).first()["current_key"] as String
+            resValue("string", "google_app_id", idAplikasi)
+            resValue("string", "gcm_defaultSenderId", proyek["project_number"].toString())
+            resValue("string", "google_api_key", kunciApi)
+            resValue("string", "google_crash_reporting_api_key", kunciApi)
+            resValue("string", "project_id", proyek["project_id"].toString())
+            proyek["storage_bucket"]?.let { resValue("string", "google_storage_bucket", it.toString()) }
+        }
+    }
+
+    buildFeatures {
+        resValues = true
     }
 
     // Kunci rilis: dari android/key.properties (lokal) atau variabel lingkungan (GitHub Actions).
@@ -66,4 +97,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
