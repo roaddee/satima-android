@@ -40,7 +40,23 @@ jobs:
       - name: Uji otomatis
         run: flutter test
 
+      - name: Siapkan kunci rilis (bila ada)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/satima-rilis.jks"
+            echo "SATIMA_KEYSTORE=$RUNNER_TEMP/satima-rilis.jks" >> "$GITHUB_ENV"
+            echo "Kunci rilis dipakai."
+          else
+            echo "::warning::Secret ANDROID_KEYSTORE_BASE64 belum diisi: APK ditandatangani kunci debug (tidak bisa diperbarui antar-build)."
+          fi
+
       - name: Bangun APK
+        env:
+          SATIMA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SATIMA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SATIMA_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: flutter build apk --release --build-number=${{ github.run_number }}
 
       - name: Beri nama APK
