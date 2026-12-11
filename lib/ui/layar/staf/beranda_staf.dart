@@ -32,6 +32,33 @@ class _BerandaStafState extends State<BerandaStaf> {
     if (i == 2) _kunciKehadiran.currentState?.muat();
   }
 
+  Sesi? _sesi;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final sesi = context.read<Sesi>();
+    if (identical(sesi, _sesi)) return;
+    _sesi?.tujuanPush.removeListener(_dariNotifikasi);
+    _sesi = sesi..tujuanPush.addListener(_dariNotifikasi);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _dariNotifikasi());
+  }
+
+  @override
+  void dispose() {
+    _sesi?.tujuanPush.removeListener(_dariNotifikasi);
+    super.dispose();
+  }
+
+  /// Notifikasi diketuk: surat (antrean kadus/admin) atau beranda.
+  void _dariNotifikasi() {
+    final tujuan = _sesi?.tujuanPush.value;
+    if (tujuan == null || !mounted) return;
+    _sesi!.tujuanPush.value = null;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    _keTab(tujuan == 'surat' ? 1 : 0);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: IndexedStack(

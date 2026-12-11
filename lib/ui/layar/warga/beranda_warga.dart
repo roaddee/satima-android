@@ -39,6 +39,42 @@ class _BerandaWargaState extends State<BerandaWarga> {
 
   void _buka(Widget layar) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => layar));
 
+  Sesi? _sesi;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final sesi = context.read<Sesi>();
+    if (identical(sesi, _sesi)) return;
+    _sesi?.tujuanPush.removeListener(_dariNotifikasi);
+    _sesi = sesi..tujuanPush.addListener(_dariNotifikasi);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _dariNotifikasi());
+  }
+
+  @override
+  void dispose() {
+    _sesi?.tujuanPush.removeListener(_dariNotifikasi);
+    super.dispose();
+  }
+
+  /// Notifikasi diketuk: buka layar yang sesuai.
+  void _dariNotifikasi() {
+    final tujuan = _sesi?.tujuanPush.value;
+    if (tujuan == null || !mounted) return;
+    _sesi!.tujuanPush.value = null;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    switch (tujuan) {
+      case 'surat':
+        _keTab(1);
+      case 'pesan':
+        _buka(const LayarPesan());
+      case 'pengaduan':
+        _buka(const LayarPengaduan());
+      default:
+        _keTab(0);
+    }
+  }
+
   void _aksi(String layanan) {
     switch (layanan) {
       case 'Surat':

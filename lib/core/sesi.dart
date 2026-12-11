@@ -22,6 +22,12 @@ class Sesi extends ChangeNotifier {
   /// Nama perangkat yang dikirim saat masuk ("Samsung SM-A155F").
   final Future<String> Function()? namaPerangkat;
 
+  /// Notifikasi push: memberi token FCM perangkat ini (null = push tidak tersedia). Dipasang oleh core/notifikasi.dart.
+  Future<String?> Function()? tokenPush;
+
+  /// Layar tujuan dari notifikasi yang diketuk (`surat`, `pesan`, `pengaduan`, `beranda`); dibaca lalu dikosongkan beranda.
+  final tujuanPush = ValueNotifier<String?>(null);
+
   Tahap tahap = Tahap.memuat;
   String? alamat;
   InfoDesa? info;
@@ -61,6 +67,19 @@ class Sesi extends ChangeNotifier {
     _ke(_tahapAkun(akun!));
     _segarkanInfo();
     segarkanAkun();
+    daftarkanPush();
+  }
+
+  /// Daftarkan token FCM perangkat ini ke server desa agar notifikasi sampai ke akun yang sedang masuk.
+  Future<void> daftarkanPush([String? token]) async {
+    if (akun == null || _api == null || api.token == null || akun!.wajibGantiPin) return;
+    try {
+      token ??= await tokenPush?.call();
+      if (token == null || token.isEmpty) return;
+      await api.post('/perangkat/fcm', data: {'fcm_token': token, 'platform': 'android'});
+    } catch (_) {
+      // Push hanya pelengkap: kegagalan tidak mengganggu pemakaian aplikasi.
+    }
   }
 
   Tahap _tahapAkun(Akun a) => a.wajibGantiPin ? Tahap.gantiPin : (a.tipe == TipeAkun.staf ? Tahap.staf : Tahap.warga);
@@ -178,6 +197,7 @@ class Sesi extends ChangeNotifier {
     akun = a;
     await penyimpanan.tulis('akun', jsonEncode(a.keJson()));
     _ke(_tahapAkun(a));
+    daftarkanPush();
   }
 
   /// Perbarui profil dan peran (peran staf bisa berubah dari web).

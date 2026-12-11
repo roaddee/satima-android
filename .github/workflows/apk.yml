@@ -52,6 +52,19 @@ jobs:
             echo "::warning::Secret ANDROID_KEYSTORE_BASE64 belum diisi: APK ditandatangani kunci debug (tidak bisa diperbarui antar-build)."
           fi
 
+      - name: Siapkan Firebase (bila ada)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "google-services.json dari secret dipakai."
+          elif [ -f android/app/google-services.json ]; then
+            echo "google-services.json dari repo dipakai."
+          else
+            echo "::warning::google-services.json belum ada: APK dibangun tanpa notifikasi push."
+          fi
+
       - name: Bangun APK
         env:
           SATIMA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

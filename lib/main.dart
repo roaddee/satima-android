@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'core/notifikasi.dart';
 import 'core/penyimpanan.dart';
 import 'core/sesi.dart';
 
@@ -20,4 +21,5 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final sesi = Sesi(penyimpanan: PenyimpananPerangkat(), namaPerangkat: namaPerangkat)..mulai();
   runApp(SatimaApp(sesi: sesi));
+  pasangNotifikasi(sesi);
 }
