@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "174710385300",
+    "project_id": "satima-kekeran",
+    "storage_bucket": "satima-kekeran.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:174710385300:android:29189ae005c538c836a281",
+        "android_client_info": {
+          "package_name": "id.satima.satima"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCBuKk08-Ktf713BlmH3IYSHYAX0l8XWlk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
