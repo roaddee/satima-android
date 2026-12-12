@@ -1,9 +1,11 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:satima/app.dart';
 import 'package:satima/core/lokasi.dart';
 import 'package:satima/core/penyimpanan.dart';
+import 'package:satima/core/selfie.dart';
 import 'package:satima/core/sesi.dart';
 
 import 'server_tiruan.dart';
@@ -129,8 +131,14 @@ void main() {
     };
     server.rute['GET /staf/kehadiran/status'] = (_) => (200, {'data': status});
     server.rute['POST /staf/kehadiran/masuk'] = (o) {
-      kiriman['masuk'] = o.data;
-      final lat = (o.data as Map)['lat'] as num;
+      final data = o.data is FormData
+          ? {
+              for (final e in (o.data as FormData).fields) e.key: e.value,
+              for (final e in (o.data as FormData).files) e.key: e.value.filename,
+            }
+          : o.data as Map;
+      kiriman['masuk'] = data;
+      final lat = num.parse('${data['lat']}');
       if (lat < -9) {
         return (422, {'message': 'Anda berada 2.300 m dari kantor desa. Absen hanya bisa dalam radius 100 m.', 'jarak': 2300, 'radius': 100});
       }
@@ -262,6 +270,43 @@ void main() {
     await tunggu(t);
     expect(find.text('Absen keluar'), findsOneWidget);
     expect(find.text('Hadir sejak 07.59'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('kehadiran: absen dengan selfie lolos cek keaktifan dikirim multipart', (t) async {
+    status = {...status, 'wajib_selfie': true};
+    var dipanggil = 0;
+    ambilSelfie = (_, judul) async {
+      dipanggil++;
+      expect(judul, 'Selfie absen masuk');
+      return HasilSelfie(foto: Uint8List.fromList([0xFF, 0xD8, 0xFF]), langkah: const ['kiri', 'senyum', 'kanan'], durasiMs: 5400);
+    };
+    await buka(t);
+    await t.tap(find.text('Kehadiran').last);
+    await tunggu(t);
+    await t.tap(find.text('Absen masuk'));
+    await tunggu(t);
+    expect(dipanggil, 1);
+    final m = kiriman['masuk'] as Map;
+    expect(m['foto'], 'selfie.jpg');
+    expect(m['keaktifan_lolos'], '1');
+    expect(m['keaktifan_langkah'], 'kiri,senyum,kanan');
+    expect(m['keaktifan_durasi_ms'], '5400');
+    expect(m['lat'], '-8.6');
+    expect(find.text('Selamat bekerja!'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('kehadiran: selfie dibatalkan, absen tidak dikirim', (t) async {
+    status = {...status, 'wajib_selfie': true};
+    ambilSelfie = (_, _) async => null;
+    await buka(t);
+    await t.tap(find.text('Kehadiran').last);
+    await tunggu(t);
+    await t.tap(find.text('Absen masuk'));
+    await tunggu(t);
+    expect(kiriman['masuk'], isNull);
+    expect(find.text('Absen masuk'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
 

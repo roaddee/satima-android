@@ -84,6 +84,7 @@ class StatusKehadiran {
   bool get aktif => j['aktif'] != false;
   bool get bisaMasuk => j['bisa_masuk'] == true;
   bool get bisaKeluar => j['bisa_keluar'] == true;
+  bool get wajibSelfie => j['wajib_selfie'] == true;
   String? get pesan => teks(j['pesan']);
   Map<String, dynamic>? get jamKerja => (j['jam_kerja'] as Map?)?.cast<String, dynamic>();
   Map<String, dynamic>? get sedangHadir => (j['sedang_hadir'] as Map?)?.cast<String, dynamic>();

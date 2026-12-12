@@ -1,9 +1,11 @@
+import 'package:dio/dio.dart' show DioMediaType, FormData, MultipartFile;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/api.dart';
 import '../../../core/format.dart';
 import '../../../core/lokasi.dart';
+import '../../../core/selfie.dart';
 import '../../../core/sesi.dart';
 import '../../../core/tema.dart';
 import '../../../models/info_desa.dart' show teks;
@@ -113,14 +115,31 @@ class TabKehadiranStafState extends State<TabKehadiranStaf> {
         if (alasan == null) return;
       }
     }
+    HasilSelfie? selfie;
+    if (_status?.wajibSelfie == true) {
+      if (!mounted) return;
+      selfie = await ambilSelfie(context, masuk ? 'Selfie absen masuk' : 'Selfie absen keluar');
+      if (selfie == null || !mounted) return;
+    }
     setState(() => _proses = masuk ? 'masuk' : 'keluar');
     try {
       final l = await ambilLokasi();
       if (!mounted) return;
-      final d = await context.read<Sesi>().api.post(
-        masuk ? '/staf/kehadiran/masuk' : '/staf/kehadiran/keluar',
-        data: {'lat': l.lat, 'lng': l.lng, 'akurasi': l.akurasi, 'alasan': ?alasan},
-      );
+      final api = context.read<Sesi>().api;
+      final jalur = masuk ? '/staf/kehadiran/masuk' : '/staf/kehadiran/keluar';
+      final isian = <String, dynamic>{'lat': l.lat, 'lng': l.lng, 'akurasi': l.akurasi, 'alasan': ?alasan};
+      final d = selfie == null
+          ? await api.post(jalur, data: isian)
+          : await api.kirimBerkas(
+              jalur,
+              FormData.fromMap({
+                ...isian,
+                'foto': MultipartFile.fromBytes(selfie.foto, filename: 'selfie.jpg', contentType: DioMediaType('image', 'jpeg')),
+                'keaktifan_lolos': 1,
+                'keaktifan_langkah': selfie.langkah.join(','),
+                'keaktifan_durasi_ms': selfie.durasiMs,
+              }),
+            );
       if (!mounted) return;
       final m = (d as Map).cast<String, dynamic>();
       setState(() => _status = StatusKehadiran(m));
@@ -563,6 +582,18 @@ class _BarisHari extends StatelessWidget {
                 ],
               ),
             ),
+            for (final (url, jenis) in [
+              for (final c in catatan) ...[
+                if (teks(c['foto_masuk']) != null) (teks(c['foto_masuk'])!, 'masuk'),
+                if (teks(c['foto_keluar']) != null) (teks(c['foto_keluar'])!, 'keluar'),
+              ],
+            ])
+              IconButton(
+                tooltip: 'Selfie $jenis',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(jenis == 'masuk' ? Icons.face_rounded : Icons.face_retouching_natural_rounded, size: 20, color: Warna.zamrud),
+                onPressed: () => _lihatSelfie(context, url, 'Selfie absen $jenis'),
+              ),
             if (catatan.any((c) => c['lewat_aplikasi'] == true))
               const Tooltip(
                 message: 'Lewat aplikasi (GPS)',
@@ -573,4 +604,38 @@ class _BarisHari extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Tampilkan selfie absen. Foto dilindungi token, jadi dimuat dengan header Authorization.
+Future<void> _lihatSelfie(BuildContext context, String url, String judul) {
+  final token = context.read<Sesi>().api.token;
+  return showDialog<void>(
+    context: context,
+    builder: (c) => Dialog(
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.network(
+            url,
+            headers: {if (token != null) 'Authorization': 'Bearer $token'},
+            fit: BoxFit.cover,
+            height: 360,
+            width: double.infinity,
+            loadingBuilder: (_, child, p) =>
+                p == null ? child : const SizedBox(height: 360, child: Center(child: CircularProgressIndicator())),
+            errorBuilder: (_, _, _) => const SizedBox(
+              height: 200,
+              child: Center(child: Text('Foto tidak dapat dimuat.', style: TextStyle(color: Warna.teksRedup))),
+            ),
+          ),
+          ListTile(
+            title: Text(judul, style: const TextStyle(fontWeight: FontWeight.w800)),
+            trailing: TextButton(onPressed: () => Navigator.pop(c), child: const Text('Tutup')),
+          ),
+        ],
+      ),
+    ),
+  );
 }
