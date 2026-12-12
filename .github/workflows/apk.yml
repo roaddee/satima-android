@@ -40,6 +40,9 @@ jobs:
       - name: Uji otomatis
         run: flutter test
 
+      - name: Uji varian desa (desa terkunci)
+        run: flutter test --dart-define-from-file=test/varian_uji.json test/varian_test.dart
+
       - name: Siapkan kunci rilis (bila ada)
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -65,26 +68,29 @@ jobs:
             echo "::warning::google-services.json belum ada: APK dibangun tanpa notifikasi push."
           fi
 
-      - name: Bangun APK
+      - name: Bangun APK & AAB tiap varian
+        id: apk
         env:
           SATIMA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           SATIMA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SATIMA_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: flutter build apk --release --build-number=${{ github.run_number }}
-
-      - name: Beri nama APK
-        id: apk
         run: |
           versi=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
-          nama="satima-${versi}-b${{ github.run_number }}.apk"
-          cp build/app/outputs/flutter-apk/app-release.apk "$nama"
-          echo "nama=$nama" >> "$GITHUB_OUTPUT"
+          mkdir -p hasil
+          for v in global mengwitani; do
+            flutter build apk --release --flavor "$v" --dart-define-from-file="varian/$v.json" --build-number=${{ github.run_number }}
+            cp "build/app/outputs/flutter-apk/app-$v-release.apk" "hasil/satima-$v-${versi}-b${{ github.run_number }}.apk"
+          done
+          # Play Store memerlukan Android App Bundle (.aab); dibangun untuk varian desa.
+          flutter build appbundle --release --flavor mengwitani --dart-define-from-file=varian/mengwitani.json --build-number=${{ github.run_number }}
+          cp build/app/outputs/bundle/mengwitaniRelease/app-mengwitani-release.aab "hasil/mengwitani-${versi}-b${{ github.run_number }}.aab"
+          ls -l hasil
           echo "versi=$versi" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.apk.outputs.nama }}
-          path: ${{ steps.apk.outputs.nama }}
+          name: satima-${{ steps.apk.outputs.versi }}-b${{ github.run_number }}
+          path: hasil/*
           retention-days: 30
 
       - name: Rilis uji (hanya main)
@@ -94,7 +100,10 @@ jobs:
           tag_name: v${{ steps.apk.outputs.versi }}-b${{ github.run_number }}
           name: Satima ${{ steps.apk.outputs.versi }} (build ${{ github.run_number }})
           prerelease: true
-          files: ${{ steps.apk.outputs.nama }}
+          files: hasil/*
           body: |
             APK uji dari commit ${{ github.sha }}.
             Unduh berkas .apk di bawah ini lewat HP, lalu pasang (izinkan "instal dari sumber tidak dikenal").
+            - satima-global-*.apk: Satima untuk semua desa (pilih desa sendiri).
+            - satima-mengwitani-*.apk: aplikasi khusus Desa Mengwitani.
+            - mengwitani-*.aab: berkas untuk diunggah ke Google Play Console.

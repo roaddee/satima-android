@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/varian.dart';
 import '../../../core/selfie.dart';
 import '../../../core/tema.dart';
 
@@ -107,7 +108,7 @@ class _LayarSelfieState extends State<LayarSelfie> with WidgetsBindingObserver {
     } on CameraException catch (e) {
       setState(
         () => _galat = e.code == 'CameraAccessDenied' || e.code == 'CameraAccessDeniedWithoutPrompt'
-            ? 'Izin kamera ditolak. Buka Pengaturan > Aplikasi > Satima > Izin, lalu izinkan Kamera.'
+            ? 'Izin kamera ditolak. Buka Pengaturan > Aplikasi > ${Varian.namaAplikasi} > Izin, lalu izinkan Kamera.'
             : 'Kamera tidak dapat dibuka (${e.code}).',
       );
     } catch (_) {

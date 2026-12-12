@@ -6,6 +6,7 @@ import 'app.dart';
 import 'core/notifikasi.dart';
 import 'core/penyimpanan.dart';
 import 'core/sesi.dart';
+import 'core/varian.dart';
 
 Future<String> namaPerangkat() async {
   if (kIsWeb) return 'Peramban';
@@ -14,7 +15,7 @@ Future<String> namaPerangkat() async {
     final merek = a.brand.isEmpty ? '' : a.brand[0].toUpperCase() + a.brand.substring(1);
     return '$merek ${a.model}'.trim();
   }
-  return 'Aplikasi Satima';
+  return 'Aplikasi ${Varian.namaAplikasi}';
 }
 
 void main() {

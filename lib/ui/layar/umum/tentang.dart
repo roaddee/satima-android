@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/varian.dart';
 import '../../../core/sesi.dart';
 import '../../../core/tema.dart';
 import '../../komponen/komponen.dart';
@@ -52,7 +53,7 @@ class LayarTentang extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           const Text(
-            'Satima: layanan desa digital berbasis OpenSID.\nHuruf: Plus Jakarta Sans (SIL Open Font License).',
+            '${Varian.namaAplikasi}: layanan desa digital berbasis OpenSID.\nHuruf: Plus Jakarta Sans (SIL Open Font License).',
             textAlign: TextAlign.center,
             style: TextStyle(color: Warna.teksRedup, fontSize: 12.5, height: 1.5),
           ),

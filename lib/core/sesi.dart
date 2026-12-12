@@ -7,6 +7,7 @@ import '../models/akun.dart';
 import '../models/info_desa.dart';
 import 'api.dart';
 import 'penyimpanan.dart';
+import 'varian.dart';
 
 enum Tahap { memuat, sambutan, server, masuk, gantiPin, warga, staf }
 
@@ -41,7 +42,7 @@ class Sesi extends ChangeNotifier {
 
   Future<void> mulai() async {
     final sudahSambutan = await penyimpanan.baca('sambutan') == '1';
-    alamat = await penyimpanan.baca('alamat');
+    alamat = Varian.desaTetap ? normalisasiAlamat(Varian.alamatDesa) : await penyimpanan.baca('alamat');
     final infoJson = await penyimpanan.baca('info');
     if (infoJson != null) {
       info = InfoDesa.dariJson((jsonDecode(infoJson) as Map).cast<String, dynamic>());
@@ -54,7 +55,7 @@ class Sesi extends ChangeNotifier {
       _ke(Tahap.sambutan);
       return;
     }
-    if (alamat == null || info == null) {
+    if (alamat == null || (info == null && !Varian.desaTetap)) {
       _ke(Tahap.server);
       return;
     }
@@ -91,7 +92,8 @@ class Sesi extends ChangeNotifier {
 
   Future<void> selesaiSambutan() async {
     await penyimpanan.tulis('sambutan', '1');
-    _ke(alamat != null && info != null ? (akun != null ? _tahapAkun(akun!) : Tahap.masuk) : Tahap.server);
+    final siap = alamat != null && (info != null || Varian.desaTetap);
+    _ke(siap ? (akun != null ? _tahapAkun(akun!) : Tahap.masuk) : Tahap.server);
   }
 
   /// Periksa server desa: `GET /info`. Tidak mengubah sesi.
@@ -130,6 +132,7 @@ class Sesi extends ChangeNotifier {
   }
 
   Future<void> gantiServer() async {
+    if (Varian.desaTetap) return;
     if (akun != null) await keluar(diam: true);
     _ke(Tahap.server);
   }
@@ -151,9 +154,9 @@ class Sesi extends ChangeNotifier {
 
   Future<String> _perangkat() async {
     try {
-      return (await namaPerangkat?.call()) ?? 'Aplikasi Satima';
+      return (await namaPerangkat?.call()) ?? 'Aplikasi ${Varian.namaAplikasi}';
     } catch (_) {
-      return 'Aplikasi Satima';
+      return 'Aplikasi ${Varian.namaAplikasi}';
     }
   }
 
