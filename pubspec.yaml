@@ -75,6 +75,8 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  # Varian bawaan untuk `flutter run` / `flutter build` tanpa --flavor (lihat android/app/build.gradle.kts).
+  default-flavor: global
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

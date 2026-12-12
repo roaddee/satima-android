@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:geolocator/geolocator.dart';
 
 import 'api.dart';
+import 'varian.dart';
 
 typedef Lokasi = ({double lat, double lng, double akurasi});
 
@@ -19,7 +20,7 @@ Future<Lokasi> _gps() async {
     throw ApiException('Izin lokasi ditolak. Absen membutuhkan lokasi untuk memastikan Anda di kantor desa.');
   }
   if (izin == LocationPermission.deniedForever) {
-    throw ApiException('Izin lokasi diblokir. Buka Pengaturan > Aplikasi > Satima > Izin, lalu izinkan Lokasi.');
+    throw ApiException('Izin lokasi diblokir. Buka Pengaturan > Aplikasi > ${Varian.namaAplikasi} > Izin, lalu izinkan Lokasi.');
   }
   try {
     final p = await Geolocator.getCurrentPosition(

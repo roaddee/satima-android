@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'core/sesi.dart';
+import 'core/varian.dart';
 import 'core/tema.dart';
 import 'ui/layar/staf/beranda_staf.dart';
 import 'ui/layar/umum/ganti_pin.dart';
@@ -18,7 +19,7 @@ class SatimaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider.value(
     value: sesi,
-    child: MaterialApp(title: 'Satima', debugShowCheckedModeBanner: false, theme: buatTema(), home: const Akar()),
+    child: MaterialApp(title: Varian.namaAplikasi, debugShowCheckedModeBanner: false, theme: buatTema(), home: const Akar()),
   );
 }
 

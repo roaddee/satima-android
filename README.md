@@ -40,6 +40,29 @@ Struktur:
 
 Huruf Plus Jakarta Sans dirilis dengan SIL Open Font License (`assets/lisensi/`).
 
+## Varian desa
+
+Satu kode, beberapa aplikasi (Android product flavor):
+
+| Varian | Package id | Nama | Desa |
+|---|---|---|---|
+| `global` (bawaan) | `id.satima.satima` | Satima | warga memilih desanya |
+| `mengwitani` | `id.desa.mengwitani` (sementara) | Desa Mengwitani (sementara) | terkunci ke `ALAMAT_DESA` |
+
+```bash
+flutter run --flavor mengwitani --dart-define-from-file=varian/mengwitani.json
+flutter build appbundle --flavor mengwitani --dart-define-from-file=varian/mengwitani.json   # untuk Play Store
+```
+
+Mengisi branding varian desa (sebelum unggah pertama ke Play Store, karena package id tidak bisa diganti sesudahnya):
+
+1. `android/app/build.gradle.kts` (blok `productFlavors`): `applicationId` dan `app_name`.
+2. `varian/<varian>.json`: `NAMA_APLIKASI` dan `ALAMAT_DESA` (alamat situs OpenSID desa, mis. `https://mengwitani.desa.id`).
+3. Ikon: letakkan mipmap ikon di `android/app/src/<varian>/res/` (bisa dibuat dengan `flutter_launcher_icons`).
+4. Firebase: daftarkan aplikasi Android dengan package id varian, lalu simpan `google-services.json` di `android/app/src/<varian>/`.
+
+Varian baru: tambah blok di `productFlavors`, berkas `varian/<nama>.json`, dan nama varian di langkah build `.github/workflows/apk.yml`.
+
 ## Kunci tanda tangan rilis
 
 APK dari GitHub Actions ditandatangani kunci rilis bila 4 *repository secret* berikut diisi

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/varian.dart';
 import '../../../core/api.dart';
 import '../../../core/sesi.dart';
 import '../../../core/tema.dart';
@@ -207,13 +208,14 @@ class _LayarMasukState extends State<LayarMasuk> {
               style: const TextStyle(color: Warna.teksRedup, fontSize: 13, height: 1.5),
             ),
           ),
-          Center(
-            child: TextButton.icon(
-              onPressed: () => context.read<Sesi>().gantiServer(),
-              icon: const Icon(Icons.swap_horiz_rounded),
-              label: const Text('Ganti desa'),
+          if (!Varian.desaTetap)
+            Center(
+              child: TextButton.icon(
+                onPressed: () => context.read<Sesi>().gantiServer(),
+                icon: const Icon(Icons.swap_horiz_rounded),
+                label: const Text('Ganti desa'),
+              ),
             ),
-          ),
           const SizedBox(height: 24),
         ],
       ),

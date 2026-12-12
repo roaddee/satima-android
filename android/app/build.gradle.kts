@@ -6,6 +6,33 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+/**
+ * Firebase (notifikasi push): nilai dibaca dari google-services.json varian, setara plugin google-services tanpa
+ * bergantung pada versinya. Tanpa berkas itu aplikasi tetap jalan tanpa push.
+ */
+fun pasangFirebase(tujuan: com.android.build.api.dsl.VariantDimension, berkasFirebase: File, paket: String) {
+    if (!berkasFirebase.exists()) return
+    @Suppress("UNCHECKED_CAST")
+    val json = groovy.json.JsonSlurper().parse(berkasFirebase) as Map<String, Any?>
+    @Suppress("UNCHECKED_CAST")
+    val proyek = json["project_info"] as Map<String, Any?>
+    @Suppress("UNCHECKED_CAST")
+    val klien = (json["client"] as List<Map<String, Any?>>).firstOrNull {
+        val info = it["client_info"] as Map<String, Any?>
+        (info["android_client_info"] as Map<String, Any?>)["package_name"] == paket
+    } ?: throw GradleException("${berkasFirebase.path} tidak memuat aplikasi Android $paket")
+    @Suppress("UNCHECKED_CAST")
+    val idAplikasi = (klien["client_info"] as Map<String, Any?>)["mobilesdk_app_id"] as String
+    @Suppress("UNCHECKED_CAST")
+    val kunciApi = (klien["api_key"] as List<Map<String, Any?>>).first()["current_key"] as String
+    tujuan.resValue("string", "google_app_id", idAplikasi)
+    tujuan.resValue("string", "gcm_defaultSenderId", proyek["project_number"].toString())
+    tujuan.resValue("string", "google_api_key", kunciApi)
+    tujuan.resValue("string", "google_crash_reporting_api_key", kunciApi)
+    tujuan.resValue("string", "project_id", proyek["project_id"].toString())
+    proyek["storage_bucket"]?.let { tujuan.resValue("string", "google_storage_bucket", it.toString()) }
+}
+
 android {
     namespace = "id.satima.satima"
     // flutter_local_notifications & androidx.core 1.19 mensyaratkan compileSdk 37 (targetSdk tetap bawaan Flutter).
@@ -20,10 +47,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "id.satima.satima"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // applicationId diatur per varian (productFlavors di bawah).
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
@@ -32,35 +56,29 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-
-        // Firebase (notifikasi push): nilai dibaca dari android/app/google-services.json bila ada, setara plugin
-        // google-services tanpa bergantung pada versinya. Tanpa berkas itu aplikasi tetap jalan tanpa push.
-        val berkasFirebase = file("google-services.json")
-        if (berkasFirebase.exists()) {
-            @Suppress("UNCHECKED_CAST")
-            val json = groovy.json.JsonSlurper().parse(berkasFirebase) as Map<String, Any?>
-            @Suppress("UNCHECKED_CAST")
-            val proyek = json["project_info"] as Map<String, Any?>
-            @Suppress("UNCHECKED_CAST")
-            val klien = (json["client"] as List<Map<String, Any?>>).firstOrNull {
-                val info = it["client_info"] as Map<String, Any?>
-                (info["android_client_info"] as Map<String, Any?>)["package_name"] == "id.satima.satima"
-            } ?: throw GradleException("google-services.json tidak memuat aplikasi Android id.satima.satima")
-            @Suppress("UNCHECKED_CAST")
-            val idAplikasi = (klien["client_info"] as Map<String, Any?>)["mobilesdk_app_id"] as String
-            @Suppress("UNCHECKED_CAST")
-            val kunciApi = (klien["api_key"] as List<Map<String, Any?>>).first()["current_key"] as String
-            resValue("string", "google_app_id", idAplikasi)
-            resValue("string", "gcm_defaultSenderId", proyek["project_number"].toString())
-            resValue("string", "google_api_key", kunciApi)
-            resValue("string", "google_crash_reporting_api_key", kunciApi)
-            resValue("string", "project_id", proyek["project_id"].toString())
-            proyek["storage_bucket"]?.let { resValue("string", "google_storage_bucket", it.toString()) }
-        }
     }
 
     buildFeatures {
         resValues = true
+    }
+
+    // Varian aplikasi. "global": Satima untuk semua desa (warga memilih desanya). Varian desa: nama merek, package id,
+    // ikon (src/<varian>/res), Firebase (src/<varian>/google-services.json) dan alamat desa (varian/<varian>.json)
+    // sendiri. Package id TIDAK bisa diganti setelah terbit di Play Store: pastikan final sebelum unggah pertama.
+    flavorDimensions += "desa"
+    productFlavors {
+        create("global") {
+            dimension = "desa"
+            applicationId = "id.satima.satima"
+            resValue("string", "app_name", "Satima")
+            pasangFirebase(this, file("google-services.json"), "id.satima.satima")
+        }
+        create("mengwitani") {
+            dimension = "desa"
+            applicationId = "id.desa.mengwitani"
+            resValue("string", "app_name", "Desa Mengwitani")
+            pasangFirebase(this, file("src/mengwitani/google-services.json"), "id.desa.mengwitani")
+        }
     }
 
     // Kunci rilis: dari android/key.properties (lokal) atau variabel lingkungan (GitHub Actions).

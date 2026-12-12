@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/varian.dart';
 import '../../../core/sesi.dart';
 import '../../../core/tema.dart';
 
@@ -154,7 +155,7 @@ class _Merek extends StatelessWidget {
       ),
       const SizedBox(width: 10),
       const Text(
-        'Satima',
+        Varian.namaAplikasi,
         style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3),
       ),
     ],
