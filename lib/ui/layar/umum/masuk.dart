@@ -36,7 +36,11 @@ class _LayarMasukState extends State<LayarMasuk> {
     if (sesi.masukCepat[false] == null && sesi.masukCepat[true] != null) _staf = true;
     _isiId();
     // Langsung tampilkan dialog sidik jari / wajah bila sudah diaktifkan.
-    if (_bisaBiometrik(sesi)) WidgetsBinding.instance.addPostFrameCallback((_) => _masukBiometrik());
+    // Tidak setelah pengguna sengaja keluar (agar bisa keluar / ganti akun).
+    if (sesi.mintaBiometrikOtomatis && _bisaBiometrik(sesi)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _masukBiometrik());
+    }
+    sesi.mintaBiometrikOtomatis = false;
   }
 
   bool _bisaBiometrik(Sesi sesi) => sesi.biometrikTersedia && sesi.masukCepat[_staf] != null;

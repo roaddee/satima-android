@@ -37,7 +37,7 @@ class BiometrikPerangkat implements Biometrik {
             cancelButton: 'Batal',
           ),
         ],
-        persistAcrossBackgrounding: true,
+        persistAcrossBackgrounding: false,
       );
     } catch (_) {
       return false;
