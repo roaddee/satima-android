@@ -37,8 +37,23 @@ class Sesi extends ChangeNotifier {
 
   SatimaApi get api => _api!;
 
-  SatimaApi _buatApi(String alamatSitus, {String? token}) =>
-      SatimaApi(alamatSitus: alamatSitus, token: token, dio: buatDio?.call(), saatTidakSah: _sesiBerakhir);
+  SatimaApi _buatApi(String alamatSitus, {String? token, void Function(String)? saatPindahAlamat}) => SatimaApi(
+    alamatSitus: alamatSitus,
+    token: token,
+    dio: buatDio?.call(),
+    saatTidakSah: _sesiBerakhir,
+    saatPindahAlamat: saatPindahAlamat ?? _pindahAlamat,
+  );
+
+  /// Alamat hasil pengalihan otomatis http -> https saat memeriksa server (masukan ternormalisasi -> https).
+  final _alamatHttps = <String, String>{};
+
+  /// Server desa memaksa HTTPS: simpan alamat https agar permintaan berikutnya langsung ke sana.
+  void _pindahAlamat(String baru) {
+    alamat = baru;
+    if (!Varian.desaTetap) penyimpanan.tulis('alamat', baru);
+    notifyListeners();
+  }
 
   Future<void> mulai() async {
     final sudahSambutan = await penyimpanan.baca('sambutan') == '1';
@@ -100,7 +115,7 @@ class Sesi extends ChangeNotifier {
   Future<InfoDesa> periksaServer(String masukan) async {
     final alamatSitus = normalisasiAlamat(masukan);
     if (alamatSitus.isEmpty) throw ApiException('Isi alamat server desa terlebih dahulu.');
-    final uji = _buatApi(alamatSitus);
+    final uji = _buatApi(alamatSitus, saatPindahAlamat: (baru) => _alamatHttps[alamatSitus] = baru);
     final dynamic data;
     try {
       data = await uji.get('/info');
@@ -120,7 +135,8 @@ class Sesi extends ChangeNotifier {
   }
 
   Future<void> pakaiServer(String masukan, InfoDesa infoDesa) async {
-    alamat = normalisasiAlamat(masukan);
+    final dinormalkan = normalisasiAlamat(masukan);
+    alamat = _alamatHttps[dinormalkan] ?? dinormalkan;
     info = infoDesa;
     akun = null;
     await penyimpanan.tulis('alamat', alamat);

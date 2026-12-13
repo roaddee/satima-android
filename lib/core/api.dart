@@ -19,13 +19,24 @@ class ApiException implements Exception {
   String toString() => pesan;
 }
 
-/// Ubah alamat yang diketik pengguna menjadi alamat dasar situs: tambah http:// bila tak ada, buang garis miring
-/// di akhir, buang `/index.php` dan akhiran API bila ikut ditempel.
+/// Host jaringan lokal (uji di laptop/LAN) yang wajar memakai http biasa.
+bool hostLokal(String host) {
+  final h = host.toLowerCase();
+  return h == 'localhost' ||
+      h.endsWith('.test') ||
+      h.endsWith('.local') ||
+      RegExp(r'^(127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)').hasMatch(h) ||
+      !h.contains('.');
+}
+
+/// Ubah alamat yang diketik pengguna menjadi alamat dasar situs: tambah https:// bila tak ada (http:// untuk
+/// alamat jaringan lokal), buang garis miring di akhir, buang `/index.php` dan akhiran API bila ikut ditempel.
 String normalisasiAlamat(String masukan) {
   var s = masukan.trim();
   if (s.isEmpty) return s;
   if (!RegExp(r'^https?://', caseSensitive: false).hasMatch(s)) {
-    s = 'http://$s';
+    final host = s.split(RegExp(r'[/:]')).first;
+    s = '${hostLokal(host) ? 'http' : 'https'}://$s';
   }
   s = s.replaceAll(RegExp(r'/+$'), '');
   for (final akhiran in ['/api/satima/v1', '/index.php']) {
@@ -38,11 +49,27 @@ String normalisasiAlamat(String masukan) {
 
 String alamatApi(String alamatSitus) => '$alamatSitus/api/satima/v1';
 
+/// Bila jawaban adalah pengalihan dari http ke https (server memaksa HTTPS), kembalikan alamat situs https-nya.
+String? alamatHttpsDariPengalihan(String alamatSitus, Response? r) {
+  final status = r?.statusCode;
+  if (r == null || status == null || status < 300 || status >= 400) return null;
+  if (!alamatSitus.toLowerCase().startsWith('http://')) return null;
+  final ke = Uri.tryParse(r.headers.value('location') ?? '');
+  if (ke == null || ke.scheme.toLowerCase() != 'https') return null;
+  final lama = Uri.parse(alamatSitus);
+  final i = ke.path.indexOf('/api/satima/v1');
+  final jalur = i >= 0 ? ke.path.substring(0, i) : lama.path;
+  return normalisasiAlamat('https://${ke.authority}$jalur');
+}
+
 /// Klien API Satima v1. Jawaban sukses `{data: ...}`, gagal `{message, errors}`.
 class SatimaApi {
-  SatimaApi({required String alamatSitus, this.token, Dio? dio, this.saatTidakSah}) : _dio = dio ?? Dio() {
+  SatimaApi({required this.alamatSitus, this.token, Dio? dio, this.saatTidakSah, this.saatPindahAlamat})
+    : _dio = dio ?? Dio() {
     _dio.options
       ..baseUrl = alamatApi(alamatSitus)
+      // Pengalihan ditangani sendiri (lihat _kirim): pengalihan otomatis membuang POST & header Authorization.
+      ..followRedirects = false
       ..connectTimeout = const Duration(seconds: 15)
       ..receiveTimeout = const Duration(seconds: 30)
       ..headers['Accept'] = 'application/json';
@@ -60,6 +87,12 @@ class SatimaApi {
   final Dio _dio;
   String? token;
 
+  /// Alamat situs yang sedang dipakai; bisa berubah ke https bila server memaksa HTTPS.
+  String alamatSitus;
+
+  /// Dipanggil saat alamat pindah otomatis ke https, agar alamat baru disimpan.
+  void Function(String alamatBaru)? saatPindahAlamat;
+
   /// Dipanggil bila server menjawab 401 untuk permintaan yang memakai token (token dicabut/kedaluwarsa).
   void Function()? saatTidakSah;
 
@@ -75,19 +108,36 @@ class SatimaApi {
   Future<dynamic> hapus(String path) => _kirim(() => _dio.delete(path));
 
   /// Kirim multipart (unggah berkas). [kemajuan] 0..1.
-  Future<dynamic> kirimBerkas(String path, FormData data, {void Function(double)? kemajuan}) => _kirim(
-    () => _dio.post(
-      path,
-      data: data,
-      onSendProgress: (n, total) {
-        if (total > 0) kemajuan?.call(n / total);
-      },
-    ),
-  );
+  Future<dynamic> kirimBerkas(String path, FormData data, {void Function(double)? kemajuan}) {
+    var terpakai = false;
+    return _kirim(() {
+      // FormData hanya bisa dikirim sekali; salin bila permintaan diulang setelah pindah ke https.
+      final isi = terpakai ? data.clone() : data;
+      terpakai = true;
+      return _dio.post(
+        path,
+        data: isi,
+        onSendProgress: (n, total) {
+          if (total > 0) kemajuan?.call(n / total);
+        },
+      );
+    });
+  }
 
   Future<dynamic> _kirim(Future<Response> Function() aksi) async {
     try {
-      final r = await aksi();
+      Response r;
+      try {
+        r = await aksi();
+      } on DioException catch (e) {
+        final baru = alamatHttpsDariPengalihan(alamatSitus, e.response);
+        if (baru == null) rethrow;
+        // Server memaksa HTTPS: pindah ke https, ulangi permintaan sekali, dan beri tahu agar alamat disimpan.
+        alamatSitus = baru;
+        _dio.options.baseUrl = alamatApi(baru);
+        saatPindahAlamat?.call(baru);
+        r = await aksi();
+      }
       final body = r.data;
       if (body is Map && body.containsKey('data')) return body['data'];
       return body;
