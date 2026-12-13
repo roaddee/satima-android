@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../models/akun.dart';
 import '../models/info_desa.dart';
 import 'api.dart';
+import 'biometrik.dart';
 import 'penyimpanan.dart';
 import 'varian.dart';
 
@@ -13,7 +14,7 @@ enum Tahap { memuat, sambutan, server, masuk, gantiPin, warga, staf }
 
 /// Status aplikasi: desa yang dipilih, token, dan akun yang sedang masuk.
 class Sesi extends ChangeNotifier {
-  Sesi({required this.penyimpanan, this.buatDio, this.namaPerangkat});
+  Sesi({required this.penyimpanan, this.buatDio, this.namaPerangkat, this.biometrik});
 
   final Penyimpanan penyimpanan;
 
@@ -22,6 +23,18 @@ class Sesi extends ChangeNotifier {
 
   /// Nama perangkat yang dikirim saat masuk ("Samsung SM-A155F").
   final Future<String> Function()? namaPerangkat;
+
+  /// Sidik jari / wajah bawaan HP (null = tidak tersedia, mis. dalam pengujian).
+  final Biometrik? biometrik;
+
+  /// Data masuk tersimpan per jenis akun (warga / perangkat desa) untuk masuk dengan biometrik.
+  final Map<bool, MasukCepat> masukCepat = {};
+
+  /// Masuk manual terakhir yang belum diaktifkan untuk biometrik: ditawarkan sekali di beranda.
+  MasukCepat? _tawaran;
+
+  bool _biometrikTersedia = false;
+  bool get biometrikTersedia => _biometrikTersedia;
 
   /// Notifikasi push: memberi token FCM perangkat ini (null = push tidak tersedia). Dipasang oleh core/notifikasi.dart.
   Future<String?> Function()? tokenPush;
@@ -65,6 +78,7 @@ class Sesi extends ChangeNotifier {
     final token = await penyimpanan.baca('token');
     final akunJson = await penyimpanan.baca('akun');
     if (akunJson != null) akun = Akun.dariJson((jsonDecode(akunJson) as Map).cast<String, dynamic>());
+    await _muatMasukCepat();
 
     if (!sudahSambutan) {
       _ke(Tahap.sambutan);
@@ -143,6 +157,7 @@ class Sesi extends ChangeNotifier {
     await penyimpanan.tulis('info', jsonEncode(infoDesa.mentah));
     await penyimpanan.tulis('token', null);
     await penyimpanan.tulis('akun', null);
+    await _hapusMasukCepat();
     _api = _buatApi(alamat!);
     _ke(Tahap.masuk);
   }
@@ -176,17 +191,117 @@ class Sesi extends ChangeNotifier {
     }
   }
 
-  Future<void> masukWarga(String nik, String pin) async {
-    final data = await api.post('/auth/warga', data: {'nik': nik.trim(), 'pin': pin, 'perangkat': await _perangkat()});
+  Future<void> masukWarga(String nik, String pin) => _masuk(false, nik.trim(), pin);
+
+  Future<void> masukStaf(String username, String sandi) => _masuk(true, username.trim(), sandi);
+
+  Future<void> _masuk(bool staf, String id, String rahasia, {bool dariBiometrik = false}) async {
+    final data = staf
+        ? await api.post('/auth/staf', data: {'username': id, 'password': rahasia, 'perangkat': await _perangkat()})
+        : await api.post('/auth/warga', data: {'nik': id, 'pin': rahasia, 'perangkat': await _perangkat()});
+    final lama = masukCepat[staf];
+    if (!dariBiometrik) {
+      // Akun lain di HP ini: data masuk cepat akun lama tidak berlaku lagi.
+      if (lama != null && lama.id != id) await _hapusMasukCepat(staf);
+      _tawaran = MasukCepat(staf: staf, id: id, rahasia: rahasia, nama: '');
+      if (lama != null && lama.id == id && lama.rahasia != rahasia) {
+        await _simpanMasukCepat(lama.salin(rahasia: rahasia));
+      }
+    }
     await _terimaToken(data);
   }
 
-  Future<void> masukStaf(String username, String sandi) async {
-    final data = await api.post(
-      '/auth/staf',
-      data: {'username': username.trim(), 'password': sandi, 'perangkat': await _perangkat()},
-    );
-    await _terimaToken(data);
+  // ---------------------------------------------------------------------------------------------------------------
+  // Masuk dengan sidik jari / wajah
+
+  Future<void> _muatMasukCepat() async {
+    masukCepat.clear();
+    for (final staf in [false, true]) {
+      try {
+        final teks = await penyimpanan.baca(kunciMasukCepat(staf));
+        final m = teks == null ? null : MasukCepat.dariJson((jsonDecode(teks) as Map).cast<String, dynamic>());
+        if (m != null) masukCepat[staf] = m;
+      } catch (_) {}
+    }
+    try {
+      _biometrikTersedia = await biometrik?.tersedia() ?? false;
+    } catch (_) {
+      _biometrikTersedia = false;
+    }
+  }
+
+  Future<void> _simpanMasukCepat(MasukCepat m) async {
+    masukCepat[m.staf] = m;
+    await penyimpanan.tulis(m.kunci, jsonEncode(m.keJson()));
+    notifyListeners();
+  }
+
+  Future<void> _hapusMasukCepat([bool? staf]) async {
+    for (final s in staf == null ? [false, true] : [staf]) {
+      masukCepat.remove(s);
+      await penyimpanan.tulis(kunciMasukCepat(s), null);
+    }
+  }
+
+  /// Masuk biometrik aktif untuk akun yang sedang masuk.
+  bool get biometrikAktif {
+    final a = akun;
+    if (a == null) return false;
+    final staf = a.tipe == TipeAkun.staf;
+    return masukCepat[staf]?.id.toLowerCase() == (staf ? a.username : a.nik)?.toLowerCase();
+  }
+
+  /// Diambil beranda sekali setelah masuk manual: tawarkan masuk dengan sidik jari/wajah.
+  MasukCepat? ambilTawaranBiometrik() {
+    final t = _tawaran;
+    _tawaran = null;
+    if (t == null || !_biometrikTersedia || akun == null || akun!.wajibGantiPin) return null;
+    if (masukCepat[t.staf]?.id == t.id) return null;
+    return t;
+  }
+
+  /// Aktifkan masuk biometrik. [rahasia] = PIN/kata sandi akun yang sedang masuk (dari tawaran atau diketik ulang).
+  Future<bool> aktifkanBiometrik(String rahasia, {String? id}) async {
+    final a = akun;
+    final b = biometrik;
+    if (a == null || b == null) return false;
+    if (!await b.verifikasi('Pastikan ini Anda untuk mengaktifkan masuk dengan sidik jari / wajah')) return false;
+    final staf = a.tipe == TipeAkun.staf;
+    final idMasuk = id ?? (staf ? a.username : a.nik) ?? '';
+    if (idMasuk.isEmpty) return false;
+    await _simpanMasukCepat(MasukCepat(staf: staf, id: idMasuk, rahasia: rahasia, nama: a.nama));
+    return true;
+  }
+
+  Future<void> matikanBiometrik() async {
+    final a = akun;
+    if (a == null) return;
+    await _hapusMasukCepat(a.tipe == TipeAkun.staf);
+    notifyListeners();
+  }
+
+  /// Masuk memakai data tersimpan setelah sidik jari/wajah cocok. `false` bila dibatalkan pengguna.
+  Future<bool> masukBiometrik(bool staf) async {
+    final m = masukCepat[staf];
+    final b = biometrik;
+    if (m == null || b == null) return false;
+    if (!await b.verifikasi('Masuk sebagai ${m.nama.isEmpty ? m.id : m.nama}')) return false;
+    try {
+      await _masuk(staf, m.id, m.rahasia, dariBiometrik: true);
+      return true;
+    } on ApiException catch (e) {
+      if (e.status == 401 || e.status == 422) {
+        await _hapusMasukCepat(staf);
+        notifyListeners();
+        throw ApiException(
+          staf
+              ? 'Kata sandi Anda sudah berubah. Masuk dengan kata sandi baru sekali, lalu aktifkan lagi sidik jari / wajah.'
+              : 'PIN Anda sudah berubah. Masuk dengan PIN baru sekali, lalu aktifkan lagi sidik jari / wajah.',
+          status: e.status,
+        );
+      }
+      rethrow;
+    }
   }
 
   Future<void> gantiPin(String lama, String baru, String konfirmasi) async {
@@ -194,7 +309,15 @@ class Sesi extends ChangeNotifier {
       '/warga/pin',
       data: {'pin_lama': lama, 'pin_baru': baru, 'pin_baru_konfirmasi': konfirmasi},
     );
+    await _rahasiaBerubah(false, baru);
     await _terimaToken(data);
+  }
+
+  /// PIN/kata sandi diganti di aplikasi: perbarui data masuk cepat dan tawaran agar tetap berlaku.
+  Future<void> _rahasiaBerubah(bool staf, String baru) async {
+    final m = masukCepat[staf];
+    if (m != null) await _simpanMasukCepat(m.salin(rahasia: baru));
+    if (_tawaran?.staf == staf) _tawaran = _tawaran!.salin(rahasia: baru);
   }
 
   /// Ganti kata sandi perangkat desa; semua token lama dicabut, token baru dipakai.
@@ -203,6 +326,7 @@ class Sesi extends ChangeNotifier {
       '/staf/sandi',
       data: {'sandi_lama': lama, 'sandi_baru': baru, 'sandi_baru_konfirmasi': konfirmasi},
     );
+    await _rahasiaBerubah(true, baru);
     await _terimaToken(data);
   }
 
@@ -215,6 +339,8 @@ class Sesi extends ChangeNotifier {
     final a = Akun.dariJson((saya as Map).cast<String, dynamic>());
     akun = a;
     await penyimpanan.tulis('akun', jsonEncode(a.keJson()));
+    final m = masukCepat[a.tipe == TipeAkun.staf];
+    if (m != null && m.nama != a.nama && biometrikAktif) await _simpanMasukCepat(m.salin(nama: a.nama));
     _ke(_tahapAkun(a));
     daftarkanPush();
   }

@@ -32,6 +32,35 @@ class _LayarMasukState extends State<LayarMasuk> {
     final sesi = context.read<Sesi>();
     _galat = sesi.pesanMasuk;
     sesi.pesanMasuk = null;
+    // Hanya akun perangkat desa yang tersimpan: buka tab Perangkat Desa.
+    if (sesi.masukCepat[false] == null && sesi.masukCepat[true] != null) _staf = true;
+    _isiId();
+    // Langsung tampilkan dialog sidik jari / wajah bila sudah diaktifkan.
+    if (_bisaBiometrik(sesi)) WidgetsBinding.instance.addPostFrameCallback((_) => _masukBiometrik());
+  }
+
+  bool _bisaBiometrik(Sesi sesi) => sesi.biometrikTersedia && sesi.masukCepat[_staf] != null;
+
+  void _isiId() {
+    final m = context.read<Sesi>().masukCepat[_staf];
+    if (m != null) _id.text = m.id;
+  }
+
+  Future<void> _masukBiometrik() async {
+    if (_memuat || !mounted) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _galat = null;
+      _galatIsian = const {};
+      _memuat = true;
+    });
+    try {
+      await context.read<Sesi>().masukBiometrik(_staf);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _galat = e.pesan);
+    } finally {
+      if (mounted) setState(() => _memuat = false);
+    }
   }
 
   @override
@@ -49,6 +78,7 @@ class _LayarMasukState extends State<LayarMasuk> {
       _galatIsian = const {};
       _id.clear();
       _rahasia.clear();
+      _isiId();
     });
   }
 
@@ -81,7 +111,9 @@ class _LayarMasukState extends State<LayarMasuk> {
 
   @override
   Widget build(BuildContext context) {
-    final info = context.watch<Sesi>().info;
+    final sesi = context.watch<Sesi>();
+    final info = sesi.info;
+    final cepat = _bisaBiometrik(sesi) ? sesi.masukCepat[_staf] : null;
     final kunciId = _staf ? 'username' : 'nik';
     final kunciRahasia = _staf ? 'password' : 'pin';
 
@@ -142,6 +174,15 @@ class _LayarMasukState extends State<LayarMasuk> {
                           children: [
                             _Pilihan(staf: _staf, onGanti: _ganti),
                             const SizedBox(height: 20),
+                            if (cepat != null) ...[
+                              _TombolBiometrik(
+                                nama: cepat.nama.isEmpty ? cepat.id : cepat.nama,
+                                onTap: _memuat ? null : _masukBiometrik,
+                              ),
+                              const SizedBox(height: 18),
+                              _Pemisah(_staf ? 'atau dengan kata sandi' : 'atau dengan PIN'),
+                              const SizedBox(height: 18),
+                            ],
                             TextFormField(
                               key: ValueKey('id-$_staf'),
                               controller: _id,
@@ -221,6 +262,89 @@ class _LayarMasukState extends State<LayarMasuk> {
       ),
     );
   }
+}
+
+/// Tombol besar "Masuk dengan sidik jari / wajah".
+class _TombolBiometrik extends StatelessWidget {
+  const _TombolBiometrik({required this.nama, required this.onTap});
+
+  final String nama;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Ink(
+        padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: const LinearGradient(
+            colors: [Color(0xFFE8F5EE), Color(0xFFFFF7E0)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          border: Border.all(color: Warna.zamrud.withValues(alpha: 0.25)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: Warna.zamrud,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(color: Warna.zamrud.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 6)),
+                ],
+              ),
+              child: const Icon(Icons.fingerprint_rounded, color: Colors.white, size: 32),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Masuk dengan sidik jari / wajah',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Warna.teks),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'sebagai $nama',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Warna.teksRedup, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward_rounded, color: Warna.zamrud),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _Pemisah extends StatelessWidget {
+  const _Pemisah(this.teks);
+
+  final String teks;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      const Expanded(child: Divider(color: Warna.garis)),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Text(teks, style: const TextStyle(color: Warna.teksRedup, fontSize: 12.5)),
+      ),
+      const Expanded(child: Divider(color: Warna.garis)),
+    ],
+  );
 }
 
 /// Saklar dua pilihan berbentuk pil dengan indikator meluncur.
