@@ -13,10 +13,13 @@ import 'server_tiruan.dart';
 void main() {
   testWidgets('varian desa: langsung ke layar masuk tanpa pilih desa, tanpa tombol Ganti desa', (t) async {
     final server = ServerTiruan()..atur('GET /info', 200, infoContoh());
-    final sesi = Sesi(penyimpanan: PenyimpananMemori({'sambutan': '1'}), buatDio: () => Dio()..httpClientAdapter = server);
+    final sesi = Sesi(
+      penyimpanan: PenyimpananMemori({'sambutan': '1'}),
+      buatDio: () => Dio()..httpClientAdapter = server,
+    );
     await sesi.mulai();
     expect(sesi.tahap, Tahap.masuk);
-    expect(sesi.alamat, 'http://desa.contoh.id');
+    expect(sesi.alamat, 'https://desa.contoh.id');
     await sesi.gantiServer();
     expect(sesi.tahap, Tahap.masuk);
 

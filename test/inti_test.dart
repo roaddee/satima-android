@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:satima/core/api.dart';
@@ -17,8 +20,15 @@ void main() {
     test('mempertahankan https', () {
       expect(normalisasiAlamat('https://kekeran.desa.id'), 'https://kekeran.desa.id');
     });
+    test('alamat publik tanpa skema memakai https, alamat lokal tetap http', () {
+      expect(normalisasiAlamat('kekeran.desa.id'), 'https://kekeran.desa.id');
+      expect(normalisasiAlamat('kekeran.test'), 'http://kekeran.test');
+      expect(normalisasiAlamat('localhost:8000/'), 'http://localhost:8000');
+      expect(normalisasiAlamat('10.0.2.2'), 'http://10.0.2.2');
+      expect(normalisasiAlamat('http://kekeran.desa.id'), 'http://kekeran.desa.id');
+    });
     test('membuang index.php dan akhiran API', () {
-      expect(normalisasiAlamat('kekeran.desa.id/index.php'), 'http://kekeran.desa.id');
+      expect(normalisasiAlamat('kekeran.desa.id/index.php'), 'https://kekeran.desa.id');
       expect(normalisasiAlamat('http://x.id/api/satima/v1/'), 'http://x.id');
     });
   });
@@ -104,6 +114,45 @@ void main() {
         ),
       );
       expect(e.pesan, contains('https'));
+    });
+
+    test('server memaksa HTTPS: pindah otomatis, ulangi permintaan, beri tahu alamat baru', () async {
+      final server = _ServerHttps();
+      String? baru;
+      final api = SatimaApi(
+        alamatSitus: 'http://kekeran.desa.id/sid',
+        token: 'abc',
+        dio: Dio()..httpClientAdapter = server,
+        saatPindahAlamat: (a) => baru = a,
+      );
+      final hasil = await api.post('/auth/staf', data: {'username': 'u'});
+      expect(hasil, {'ok': true});
+      expect(baru, 'https://kekeran.desa.id/sid');
+      expect(api.alamatSitus, 'https://kekeran.desa.id/sid');
+      expect(server.catatan.map((o) => '${o.method} ${o.uri}'), [
+        'POST http://kekeran.desa.id/sid/api/satima/v1/auth/staf',
+        'POST https://kekeran.desa.id/sid/api/satima/v1/auth/staf',
+      ]);
+      expect(server.catatan.last.headers['Authorization'], 'Bearer abc');
+      // Permintaan berikutnya langsung ke https.
+      await api.get('/info');
+      expect(server.catatan.last.uri.toString(), 'https://kekeran.desa.id/sid/api/satima/v1/info');
+    });
+
+    test('alamat yang sudah https tidak dialihkan lagi', () {
+      expect(
+        alamatHttpsDariPengalihan(
+          'https://kekeran.desa.id',
+          Response(
+            requestOptions: RequestOptions(),
+            statusCode: 301,
+            headers: Headers.fromMap({
+              'location': ['https://kekeran.desa.id/x'],
+            }),
+          ),
+        ),
+        isNull,
+      );
     });
 
     test('jaringan putus diterjemahkan', () {
@@ -192,4 +241,35 @@ void main() {
       expect(samarkanNik('5103020000000003'), '5103 •••• •••• 0003');
     });
   });
+}
+
+/// Server yang memaksa HTTPS: semua permintaan http dijawab 301 ke alamat https yang sama.
+class _ServerHttps implements HttpClientAdapter {
+  final List<RequestOptions> catatan = [];
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions o, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
+    catatan.add(o);
+    if (o.uri.scheme == 'http') {
+      return ResponseBody.fromString(
+        '<html>Moved</html>',
+        301,
+        headers: {
+          'location': [o.uri.replace(scheme: 'https').toString()],
+        },
+      );
+    }
+    return ResponseBody.fromString(
+      jsonEncode({
+        'data': {'ok': true},
+      }),
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
