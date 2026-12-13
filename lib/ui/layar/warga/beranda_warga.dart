@@ -6,6 +6,7 @@ import '../../../core/format.dart';
 import '../../../core/sesi.dart';
 import '../../../core/tema.dart';
 import '../../../models/ringkas.dart';
+import '../../komponen/biometrik.dart';
 import '../../komponen/komponen.dart';
 import '../umum/profil.dart';
 import '../info/tab_kabar.dart';
@@ -48,7 +49,10 @@ class _BerandaWargaState extends State<BerandaWarga> {
     if (identical(sesi, _sesi)) return;
     _sesi?.tujuanPush.removeListener(_dariNotifikasi);
     _sesi = sesi..tujuanPush.addListener(_dariNotifikasi);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _dariNotifikasi());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _dariNotifikasi();
+      if (mounted) tawarkanBiometrik(context);
+    });
   }
 
   @override
@@ -260,10 +264,7 @@ class _TabBerandaState extends State<_TabBeranda> {
                             ],
                           ),
                         ),
-                        _TombolBulat(
-                          ikon: Icons.mail_rounded,
-                          onTap: () => widget.aksi('Pesan'),
-                        ),
+                        _TombolBulat(ikon: Icons.mail_rounded, onTap: () => widget.aksi('Pesan')),
                       ],
                     ),
                     const SizedBox(height: 18),
@@ -323,9 +324,7 @@ class _TabBerandaState extends State<_TabBeranda> {
             tunda: const Duration(milliseconds: 220),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: _BannerPerangkat(
-                onTap: () => bukaInfo(context, 'Perangkat'),
-              ),
+              child: _BannerPerangkat(onTap: () => bukaInfo(context, 'Perangkat')),
             ),
           ),
           const SizedBox(height: 18),
@@ -343,10 +342,8 @@ class _TabBerandaState extends State<_TabBeranda> {
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                     itemCount: _artikel!.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 14),
-                    itemBuilder: (_, i) => _KartuArtikel(
-                      a: _artikel![i],
-                      onTap: () => bukaArtikel(context, _artikel![i].id),
-                    ),
+                    itemBuilder: (_, i) =>
+                        _KartuArtikel(a: _artikel![i], onTap: () => bukaArtikel(context, _artikel![i].id)),
                   ),
           ),
           const SizedBox(height: 24),

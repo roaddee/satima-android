@@ -8,7 +8,7 @@ abstract class Penyimpanan {
 }
 
 class PenyimpananPerangkat implements Penyimpanan {
-  static const _rahasia = {'token'};
+  static const _rahasia = {'token', 'masuk_cepat_warga', 'masuk_cepat_staf'};
   final _aman = const FlutterSecureStorage();
 
   @override

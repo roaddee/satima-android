@@ -6,6 +6,7 @@ import '../../../core/format.dart';
 import '../../../core/sesi.dart';
 import '../../../core/tema.dart';
 import '../../../models/akun.dart';
+import '../../komponen/biometrik.dart';
 import '../../komponen/komponen.dart';
 import '../umum/profil.dart';
 import 'kehadiran_staf.dart';
@@ -41,7 +42,10 @@ class _BerandaStafState extends State<BerandaStaf> {
     if (identical(sesi, _sesi)) return;
     _sesi?.tujuanPush.removeListener(_dariNotifikasi);
     _sesi = sesi..tujuanPush.addListener(_dariNotifikasi);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _dariNotifikasi());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _dariNotifikasi();
+      if (mounted) tawarkanBiometrik(context);
+    });
   }
 
   @override
@@ -76,10 +80,26 @@ class _BerandaStafState extends State<BerandaStaf> {
         selectedIndex: _tab,
         onDestinationSelected: _keTab,
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Beranda'),
-          NavigationDestination(icon: Icon(Icons.inventory_2_outlined), selectedIcon: Icon(Icons.inventory_2_rounded), label: 'Surat'),
-          NavigationDestination(icon: Icon(Icons.fingerprint_outlined), selectedIcon: Icon(Icons.fingerprint_rounded), label: 'Kehadiran'),
-          NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Profil'),
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Beranda',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.inventory_2_outlined),
+            selectedIcon: Icon(Icons.inventory_2_rounded),
+            label: 'Surat',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.fingerprint_outlined),
+            selectedIcon: Icon(Icons.fingerprint_rounded),
+            label: 'Kehadiran',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: 'Profil',
+          ),
         ],
       ),
     ),
@@ -176,7 +196,12 @@ class _TabBerandaState extends State<_TabBeranda> {
                     ),
                     const SizedBox(height: 20),
                     Muncul(
-                      child: _KartuKehadiran(data: _data, kehadiran: kehadiran, galat: _galat, onTap: () => widget.keTab(2)),
+                      child: _KartuKehadiran(
+                        data: _data,
+                        kehadiran: kehadiran,
+                        galat: _galat,
+                        onTap: () => widget.keTab(2),
+                      ),
                     ),
                   ],
                 ),
@@ -212,7 +237,13 @@ class _TabBerandaState extends State<_TabBeranda> {
                         () => widget.keTab(1),
                       ),
                     if (surat.containsKey('antrean_admin'))
-                      _Hitungan(Icons.inbox_rounded, 'Antrean kantor desa', surat['antrean_admin'], Warna.langit, () => widget.keTab(1)),
+                      _Hitungan(
+                        Icons.inbox_rounded,
+                        'Antrean kantor desa',
+                        surat['antrean_admin'],
+                        Warna.langit,
+                        () => widget.keTab(1),
+                      ),
                     if (surat.containsKey('siap_tte'))
                       _Hitungan(
                         Icons.upload_file_rounded,
@@ -222,7 +253,13 @@ class _TabBerandaState extends State<_TabBeranda> {
                         () => widget.keTab(1),
                       ),
                     if (surat.containsKey('dikirim_tte'))
-                      _Hitungan(Icons.hourglass_top_rounded, 'Menunggu TTE', surat['dikirim_tte'], Warna.zamrud, () => widget.keTab(1)),
+                      _Hitungan(
+                        Icons.hourglass_top_rounded,
+                        'Menunggu TTE',
+                        surat['dikirim_tte'],
+                        Warna.zamrud,
+                        () => widget.keTab(1),
+                      ),
                   ],
                 ),
               ),
@@ -329,7 +366,12 @@ class _KartuKehadiran extends StatelessWidget {
               children: [
                 const Text(
                   'KEHADIRAN HARI INI',
-                  style: TextStyle(color: Warna.teksRedup, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6),
+                  style: TextStyle(
+                    color: Warna.teksRedup,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(judul, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),

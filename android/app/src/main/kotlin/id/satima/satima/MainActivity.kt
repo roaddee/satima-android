@@ -1,5 +1,6 @@
 package id.satima.satima
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// FlutterFragmentActivity: dibutuhkan dialog sidik jari / wajah (local_auth).
+class MainActivity : FlutterFragmentActivity()

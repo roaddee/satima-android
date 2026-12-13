@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/sesi.dart';
 import '../../../core/tema.dart';
 import '../../../models/akun.dart';
+import '../../komponen/biometrik.dart';
 import '../../komponen/komponen.dart';
 import '../staf/profil_staf.dart';
 import '../warga/profil/biodata.dart';
@@ -90,11 +91,13 @@ class LayarProfil extends StatelessWidget {
                 Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LayarGantiPin()));
               }),
               _Item(
-                Icons.star_rounded,
-                'Beri penilaian layanan',
-                Warna.emas,
-                () => tampilkanPenilaian(context),
+                Icons.fingerprint_rounded,
+                'Masuk dengan sidik jari / wajah',
+                Warna.zamrud,
+                () => aturBiometrik(context),
+                keterangan: sesi.biometrikAktif ? 'Aktif' : 'Mati',
               ),
+              _Item(Icons.star_rounded, 'Beri penilaian layanan', Warna.emas, () => tampilkanPenilaian(context)),
             ],
           ),
         if (staf)
@@ -107,11 +110,13 @@ class LayarProfil extends StatelessWidget {
                 Warna.langit,
                 () => _buka(context, const LayarDataPerangkat()),
               ),
+              _Item(Icons.key_rounded, 'Ganti kata sandi', Warna.oranye, () => _buka(context, const LayarGantiSandi())),
               _Item(
-                Icons.key_rounded,
-                'Ganti kata sandi',
-                Warna.oranye,
-                () => _buka(context, const LayarGantiSandi()),
+                Icons.fingerprint_rounded,
+                'Masuk dengan sidik jari / wajah',
+                Warna.zamrud,
+                () => aturBiometrik(context),
+                keterangan: sesi.biometrikAktif ? 'Aktif' : 'Mati',
               ),
             ],
           ),
@@ -130,7 +135,8 @@ class LayarProfil extends StatelessWidget {
   }
 }
 
-void _buka(BuildContext context, Widget layar) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => layar));
+void _buka(BuildContext context, Widget layar) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => layar));
 
 /// "5103020000000003" -> "5103 •••• •••• 0003"
 String samarkanNik(String? nik) {
@@ -155,12 +161,13 @@ class _Cip extends StatelessWidget {
 }
 
 class _Item {
-  const _Item(this.ikon, this.label, this.warna, this.onTap, {this.merah = false});
+  const _Item(this.ikon, this.label, this.warna, this.onTap, {this.merah = false, this.keterangan});
   final IconData ikon;
   final String label;
   final Color warna;
   final VoidCallback onTap;
   final bool merah;
+  final String? keterangan;
 }
 
 class _Grup extends StatelessWidget {
@@ -209,7 +216,23 @@ class _Grup extends StatelessWidget {
                     item[i].label,
                     style: TextStyle(fontWeight: FontWeight.w700, color: item[i].merah ? Warna.koral : Warna.teks),
                   ),
-                  trailing: item[i].merah ? null : const Icon(Icons.chevron_right_rounded, color: Warna.teksRedup),
+                  trailing: item[i].merah
+                      ? null
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (item[i].keterangan != null)
+                              Text(
+                                item[i].keterangan!,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  color: item[i].keterangan == 'Aktif' ? Warna.zamrud : Warna.teksRedup,
+                                ),
+                              ),
+                            const Icon(Icons.chevron_right_rounded, color: Warna.teksRedup),
+                          ],
+                        ),
                 ),
               ],
             ],
