@@ -97,8 +97,16 @@ void main() {
     expect(tersimpan['nama'], 'I Made Suardana');
     expect(sesi.biometrikAktif, isTrue);
 
-    // Keluar: data masuk cepat tetap ada; layar masuk langsung meminta sidik jari / wajah.
+    // Keluar sengaja: data masuk cepat tetap ada, tetapi dialog TIDAK muncul sendiri (pengguna bisa keluar).
     unawaited(sesi.keluar());
+    await tunggu(t);
+    expect(sesi.tahap, Tahap.masuk);
+    expect(bio.alasan, hasLength(1)); // hanya saat mengaktifkan
+    expect(find.text('Masuk dengan sidik jari / wajah'), findsOneWidget);
+    expect(find.text('sebagai I Made Suardana'), findsOneWidget);
+
+    // Ketuk tombol: masuk dengan data tersimpan.
+    await t.tap(find.text('Masuk dengan sidik jari / wajah'));
     await tunggu(t);
     expect(sesi.tahap, Tahap.staf);
     expect(bio.alasan.last, 'Masuk sebagai I Made Suardana');
@@ -106,12 +114,13 @@ void main() {
     expect(find.text('Masuk lebih cepat lain kali?'), findsNothing);
 
     // Dibatalkan: tetap di layar masuk dengan tombol biometrik.
-    bio.cocok = false;
     unawaited(sesi.keluar());
+    await tunggu(t);
+    bio.cocok = false;
+    await t.tap(find.text('Masuk dengan sidik jari / wajah'));
     await tunggu(t);
     expect(sesi.tahap, Tahap.masuk);
     expect(find.text('Masuk dengan sidik jari / wajah'), findsOneWidget);
-    expect(find.text('sebagai I Made Suardana'), findsOneWidget);
 
     // Kata sandi diganti di web: data tersimpan dihapus, pengguna diminta masuk manual.
     bio.cocok = true;
@@ -156,5 +165,20 @@ void main() {
     await tunggu(t);
     expect(find.text('Mati'), findsOneWidget);
     expect(simpan.isi.containsKey('masuk_cepat_staf'), isFalse);
+  });
+
+  testWidgets('aplikasi dibuka ulang: dialog sidik jari / wajah langsung muncul sekali', (t) async {
+    simpan.isi['masuk_cepat_staf'] = jsonEncode({
+      'staf': true,
+      'id': 'kadus.kaja',
+      'rahasia': 'rahasia123',
+      'nama': 'I Made Suardana',
+    });
+    final sesi = buatSesi();
+    await sesi.mulai();
+    await t.pumpWidget(SatimaApp(sesi: sesi));
+    await tunggu(t);
+    expect(bio.alasan, ['Masuk sebagai I Made Suardana']);
+    expect(sesi.tahap, Tahap.staf);
   });
 }

@@ -33,6 +33,10 @@ class Sesi extends ChangeNotifier {
   /// Masuk manual terakhir yang belum diaktifkan untuk biometrik: ditawarkan sekali di beranda.
   MasukCepat? _tawaran;
 
+  /// Layar masuk boleh langsung memunculkan dialog sidik jari / wajah sekali (saat aplikasi dibuka atau sesi
+  /// berakhir), tidak setelah pengguna sengaja keluar.
+  bool mintaBiometrikOtomatis = true;
+
   bool _biometrikTersedia = false;
   bool get biometrikTersedia => _biometrikTersedia;
 
@@ -363,6 +367,7 @@ class Sesi extends ChangeNotifier {
       await api.post('/auth/keluar');
     } catch (_) {}
     await _hapusAkun();
+    mintaBiometrikOtomatis = false;
     if (!diam) _ke(Tahap.masuk);
   }
 
