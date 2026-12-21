@@ -104,6 +104,6 @@ jobs:
           body: |
             APK uji dari commit ${{ github.sha }}.
             Unduh berkas .apk di bawah ini lewat HP, lalu pasang (izinkan "instal dari sumber tidak dikenal").
-            - satima-global-*.apk: Satima untuk semua desa (pilih desa sendiri).
+            - satima-global-*.apk: Pintu Desa, untuk semua desa (pilih desa sendiri).
             - satima-mengwitani-*.apk: aplikasi khusus Desa Mengwitani.
             - mengwitani-*.aab: berkas untuk diunggah ke Google Play Console.
