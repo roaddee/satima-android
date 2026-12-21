@@ -7,6 +7,25 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:174710385300:android:2ae8bdcfc6252dd636a281",
+        "android_client_info": {
+          "package_name": "id.pintudesa.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCBuKk08-Ktf713BlmH3IYSHYAX0l8XWlk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:174710385300:android:29189ae005c538c836a281",
         "android_client_info": {
           "package_name": "id.satima.satima"
