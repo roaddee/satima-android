@@ -81,9 +81,11 @@ jobs:
             flutter build apk --release --flavor "$v" --dart-define-from-file="varian/$v.json" --build-number=${{ github.run_number }}
             cp "build/app/outputs/flutter-apk/app-$v-release.apk" "hasil/satima-$v-${versi}-b${{ github.run_number }}.apk"
           done
-          # Play Store memerlukan Android App Bundle (.aab); dibangun untuk varian desa.
-          flutter build appbundle --release --flavor mengwitani --dart-define-from-file=varian/mengwitani.json --build-number=${{ github.run_number }}
-          cp build/app/outputs/bundle/mengwitaniRelease/app-mengwitani-release.aab "hasil/mengwitani-${versi}-b${{ github.run_number }}.aab"
+          # Play Store memerlukan Android App Bundle (.aab), dibangun untuk tiap varian.
+          for v in global mengwitani; do
+            flutter build appbundle --release --flavor "$v" --dart-define-from-file="varian/$v.json" --build-number=${{ github.run_number }}
+            cp "build/app/outputs/bundle/${v}Release/app-$v-release.aab" "hasil/$v-${versi}-b${{ github.run_number }}.aab"
+          done
           ls -l hasil
           echo "versi=$versi" >> "$GITHUB_OUTPUT"
 
@@ -104,6 +106,7 @@ jobs:
           body: |
             APK uji dari commit ${{ github.sha }}.
             Unduh berkas .apk di bawah ini lewat HP, lalu pasang (izinkan "instal dari sumber tidak dikenal").
-            - satima-global-*.apk: Satima untuk semua desa (pilih desa sendiri).
+            - satima-global-*.apk: Pintu Desa, untuk semua desa (pilih desa sendiri).
             - satima-mengwitani-*.apk: aplikasi khusus Desa Mengwitani.
-            - mengwitani-*.aab: berkas untuk diunggah ke Google Play Console.
+            - global-*.aab: Pintu Desa, berkas untuk diunggah ke Google Play Console.
+            - mengwitani-*.aab: Desa Mengwitani, berkas untuk diunggah ke Google Play Console.

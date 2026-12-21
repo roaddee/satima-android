@@ -62,16 +62,16 @@ android {
         resValues = true
     }
 
-    // Varian aplikasi. "global": Satima untuk semua desa (warga memilih desanya). Varian desa: nama merek, package id,
+    // Varian aplikasi. "global": Pintu Desa untuk semua desa (warga memilih desanya). Varian desa: nama merek, package id,
     // ikon (src/<varian>/res), Firebase (src/<varian>/google-services.json) dan alamat desa (varian/<varian>.json)
     // sendiri. Package id TIDAK bisa diganti setelah terbit di Play Store: pastikan final sebelum unggah pertama.
     flavorDimensions += "desa"
     productFlavors {
         create("global") {
             dimension = "desa"
-            applicationId = "id.satima.satima"
-            resValue("string", "app_name", "Satima")
-            pasangFirebase(this, file("google-services.json"), "id.satima.satima")
+            applicationId = "id.pintudesa.app"
+            resValue("string", "app_name", "Pintu Desa")
+            pasangFirebase(this, file("google-services.json"), "id.pintudesa.app")
         }
         create("mengwitani") {
             dimension = "desa"

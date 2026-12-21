@@ -46,7 +46,7 @@ Satu kode, beberapa aplikasi (Android product flavor):
 
 | Varian | Package id | Nama | Desa |
 |---|---|---|---|
-| `global` (bawaan) | `id.satima.satima` | Satima | warga memilih desanya |
+| `global` (bawaan) | `id.pintudesa.app` | Pintu Desa | warga memilih desanya |
 | `mengwitani` | `id.desa.mengwitani` (sementara) | Desa Mengwitani (sementara) | terkunci ke `ALAMAT_DESA` |
 
 ```bash
