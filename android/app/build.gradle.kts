@@ -69,9 +69,9 @@ android {
     productFlavors {
         create("global") {
             dimension = "desa"
-            applicationId = "id.satima.satima"
+            applicationId = "id.pintudesa.app"
             resValue("string", "app_name", "Pintu Desa")
-            pasangFirebase(this, file("google-services.json"), "id.satima.satima")
+            pasangFirebase(this, file("google-services.json"), "id.pintudesa.app")
         }
         create("mengwitani") {
             dimension = "desa"
