@@ -172,6 +172,18 @@ class Sesi extends ChangeNotifier {
     _ke(Tahap.server);
   }
 
+  DateTime? _segarTerakhir;
+
+  /// Aplikasi kembali dibuka: ambil lagi info desa (mis. alur surat) dan peran akun, paling sering semenit sekali.
+  Future<void> segarkan() async {
+    final kini = DateTime.now();
+    final baru = _segarTerakhir != null && kini.difference(_segarTerakhir!) < const Duration(minutes: 1);
+    if (_api == null || baru) return;
+    _segarTerakhir = kini;
+    await _segarkanInfo();
+    if (akun != null) await segarkanAkun();
+  }
+
   Future<void> _segarkanInfo() async {
     final a = alamat;
     if (a == null) return;

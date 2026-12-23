@@ -325,4 +325,47 @@ void main() {
     expect((kiriman['sandi'] as Map)['sandi_baru'], 'Baru#2026x');
     expect(await simpan.baca('token'), 'staf-baru');
   });
+
+  testWidgets('desa beralur standar: tab Surat tidak ada, tab lain tetap', (t) async {
+    final standar = infoContoh();
+    ((standar['data'] as Map)['fitur'] as Map)['surat_tte'] = false;
+    server
+      ..atur('GET /info', 200, standar)
+      ..atur('GET /auth/saya', 200, {
+        'data': {
+          'tipe': 'staf',
+          'nama': 'I Made Suardana',
+          'username': 'operator',
+          'peran': ['perangkat'],
+          'dusun': [],
+        },
+      })
+      ..atur('GET /staf/beranda', 200, {
+        'data': {
+          'peran': ['perangkat'],
+          'kehadiran': null,
+          'surat': null,
+        },
+      });
+    await buka(t);
+
+    final bilah = find.byType(NavigationBar);
+    expect(find.descendant(of: bilah, matching: find.text('Surat')), findsNothing);
+    expect(find.descendant(of: bilah, matching: find.byType(NavigationDestination)), findsNWidgets(3));
+
+    // Info lama di perangkat boleh memicu satu muatan awal; setelah alur terbaca, antrean surat tidak diminta lagi.
+    server.catatan.clear();
+    await t.tap(find.descendant(of: bilah, matching: find.text('Kehadiran')));
+    await t.pump(const Duration(seconds: 1));
+    expect(t.widget<NavigationBar>(bilah).selectedIndex, 1);
+    await t.tap(find.descendant(of: bilah, matching: find.text('Profil')));
+    await t.pump(const Duration(seconds: 1));
+    expect(t.widget<NavigationBar>(bilah).selectedIndex, 2);
+    expect(
+      server.catatan.where(
+        (o) => o.path.contains('/kadus/') || o.path.contains('/admin/') || o.path.endsWith('/arsip'),
+      ),
+      isEmpty,
+    );
+  });
 }
