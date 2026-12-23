@@ -11,15 +11,39 @@ import 'ui/layar/umum/sambutan.dart';
 import 'ui/layar/umum/server.dart';
 import 'ui/layar/warga/beranda_warga.dart';
 
-class SatimaApp extends StatelessWidget {
+class SatimaApp extends StatefulWidget {
   const SatimaApp({super.key, required this.sesi});
 
   final Sesi sesi;
 
   @override
+  State<SatimaApp> createState() => _SatimaAppState();
+}
+
+class _SatimaAppState extends State<SatimaApp> {
+  late final AppLifecycleListener _siklus;
+
+  @override
+  void initState() {
+    super.initState();
+    _siklus = AppLifecycleListener(onResume: widget.sesi.segarkan);
+  }
+
+  @override
+  void dispose() {
+    _siklus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => ChangeNotifierProvider.value(
-    value: sesi,
-    child: MaterialApp(title: Varian.namaAplikasi, debugShowCheckedModeBanner: false, theme: buatTema(), home: const Akar()),
+    value: widget.sesi,
+    child: MaterialApp(
+      title: Varian.namaAplikasi,
+      debugShowCheckedModeBanner: false,
+      theme: buatTema(),
+      home: const Akar(),
+    ),
   );
 }
 

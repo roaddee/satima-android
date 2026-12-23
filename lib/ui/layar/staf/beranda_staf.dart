@@ -26,7 +26,11 @@ class _BerandaStafState extends State<BerandaStaf> {
   final _kunciSurat = GlobalKey<TabSuratStafState>();
   final _kunciKehadiran = GlobalKey<TabKehadiranStafState>();
 
+  /// Desa beralur standar OpenSID memproses surat lewat web: tab Surat tidak ditampilkan.
+  bool _adaSurat = true;
+
   void _keTab(int i) {
+    if (i == 1 && !_adaSurat) i = 0;
     setState(() => _tab = i);
     if (i == 0) _kunciBeranda.currentState?._muat();
     if (i == 1) _kunciSurat.currentState?.muat();
@@ -64,46 +68,52 @@ class _BerandaStafState extends State<BerandaStaf> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: IndexedStack(
-      index: _tab,
-      children: [
-        _TabBeranda(key: _kunciBeranda, keTab: _keTab),
-        TabSuratStaf(key: _kunciSurat),
-        TabKehadiranStaf(key: _kunciKehadiran),
-        const LayarProfil(),
-      ],
-    ),
-    bottomNavigationBar: DecoratedBox(
-      decoration: BoxDecoration(boxShadow: bayanganLembut()),
-      child: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: _keTab,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Beranda',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined),
-            selectedIcon: Icon(Icons.inventory_2_rounded),
-            label: 'Surat',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.fingerprint_outlined),
-            selectedIcon: Icon(Icons.fingerprint_rounded),
-            label: 'Kehadiran',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Profil',
-          ),
+  Widget build(BuildContext context) {
+    _adaSurat = context.select<Sesi, bool>((s) => s.info?.suratTte ?? false);
+    final tab = [0, if (_adaSurat) 1, 2, 3];
+    final kini = tab.contains(_tab) ? _tab : 0;
+    return Scaffold(
+      body: IndexedStack(
+        index: kini,
+        children: [
+          _TabBeranda(key: _kunciBeranda, keTab: _keTab),
+          if (_adaSurat) TabSuratStaf(key: _kunciSurat) else const SizedBox.shrink(),
+          TabKehadiranStaf(key: _kunciKehadiran),
+          const LayarProfil(),
         ],
       ),
-    ),
-  );
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(boxShadow: bayanganLembut()),
+        child: NavigationBar(
+          selectedIndex: tab.indexOf(kini),
+          onDestinationSelected: (i) => _keTab(tab[i]),
+          destinations: [
+            const NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Beranda',
+            ),
+            if (_adaSurat)
+              const NavigationDestination(
+                icon: Icon(Icons.inventory_2_outlined),
+                selectedIcon: Icon(Icons.inventory_2_rounded),
+                label: 'Surat',
+              ),
+            const NavigationDestination(
+              icon: Icon(Icons.fingerprint_outlined),
+              selectedIcon: Icon(Icons.fingerprint_rounded),
+              label: 'Kehadiran',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: 'Profil',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _TabBeranda extends StatefulWidget {
