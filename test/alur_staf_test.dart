@@ -372,6 +372,7 @@ void main() {
   for (final (nama, tte, peran, jumlahTab) in [
     ('alur standar', false, const <String>[], 2),
     ('alur e-Surat', true, const ['kadus', 'admin', 'arsip'], 3),
+    ('alur e-Surat tanpa akses surat', true, const <String>[], 3),
   ]) {
     testWidgets('superadmin bukan perangkat desa ($nama): tanpa menu Kehadiran', (t) async {
       final info = infoContoh();
@@ -389,7 +390,7 @@ void main() {
           },
         })
         ..atur('GET /staf/beranda', 200, {
-          'data': {'peran': peran, 'kehadiran': null, 'surat': null},
+          'data': {'peran': peran, 'kehadiran': null, 'surat': <Object>[]},
         })
         ..atur('GET /staf/profil', 200, {
           'data': {

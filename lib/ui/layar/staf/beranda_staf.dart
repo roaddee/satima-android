@@ -160,7 +160,9 @@ class _TabBerandaState extends State<_TabBeranda> {
     final sesi = context.watch<Sesi>();
     final akun = sesi.akun;
     final kehadiran = (_data?['kehadiran'] as Map?)?.cast<String, dynamic>();
-    final surat = (_data?['surat'] as Map?)?.cast<String, dynamic>();
+    // Server lama mengirim [] untuk akun tanpa akses surat.
+    final mentah = _data?['surat'];
+    final surat = mentah is Map ? mentah.cast<String, dynamic>() : null;
 
     return RefreshIndicator(
       color: Warna.zamrud,
