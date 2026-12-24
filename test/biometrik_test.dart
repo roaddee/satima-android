@@ -79,7 +79,7 @@ void main() {
     await tunggu(t);
 
     // Belum aktif: tidak ada tombol biometrik.
-    await t.tap(find.text('Perangkat Desa'));
+    await t.tap(find.text('Akun OpenSID'));
     await tunggu(t, 4);
     expect(find.text('Masuk dengan sidik jari / wajah'), findsNothing);
     await t.enterText(find.byType(TextFormField).at(0), 'kadus.kaja');

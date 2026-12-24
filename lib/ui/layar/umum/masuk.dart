@@ -8,7 +8,7 @@ import '../../../core/sesi.dart';
 import '../../../core/tema.dart';
 import '../../komponen/komponen.dart';
 
-/// Masuk sebagai warga (NIK + PIN) atau perangkat desa (nama pengguna + kata sandi).
+/// Masuk sebagai warga (NIK + PIN) atau akun OpenSID (nama pengguna + kata sandi).
 class LayarMasuk extends StatefulWidget {
   const LayarMasuk({super.key});
 
@@ -32,7 +32,7 @@ class _LayarMasukState extends State<LayarMasuk> {
     final sesi = context.read<Sesi>();
     _galat = sesi.pesanMasuk;
     sesi.pesanMasuk = null;
-    // Hanya akun perangkat desa yang tersimpan: buka tab Perangkat Desa.
+    // Hanya akun OpenSID yang tersimpan: buka tab Akun OpenSID.
     if (sesi.masukCepat[false] == null && sesi.masukCepat[true] != null) _staf = true;
     _isiId();
     // Langsung tampilkan dialog sidik jari / wajah bila sudah diaktifkan.
@@ -247,7 +247,7 @@ class _LayarMasukState extends State<LayarMasuk> {
             padding: const EdgeInsets.fromLTRB(28, 0, 28, 8),
             child: Text(
               _staf
-                  ? 'Akun perangkat desa dibuat oleh operator di menu Pengguna OpenSID.'
+                  ? 'Akun dibuat oleh operator di menu Pengguna OpenSID.'
                   : 'Belum punya PIN? Datang ke kantor desa membawa KTP untuk mengaktifkan Layanan Mandiri.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: Warna.teksRedup, fontSize: 13, height: 1.5),
@@ -383,7 +383,7 @@ class _Pilihan extends StatelessWidget {
         Row(
           children: [
             _opsi('Warga', Icons.family_restroom_rounded, !staf, () => onGanti(false)),
-            _opsi('Perangkat Desa', Icons.work_rounded, staf, () => onGanti(true)),
+            _opsi('Akun OpenSID', Icons.work_rounded, staf, () => onGanti(true)),
           ],
         ),
       ],

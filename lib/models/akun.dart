@@ -9,6 +9,7 @@ class Akun {
     required this.nama,
     this.nik,
     this.username,
+    this.grup,
     this.peran = const [],
     this.dusun = const [],
     this.wajibGantiPin = false,
@@ -19,6 +20,7 @@ class Akun {
     nama: teks(j['nama']) ?? '-',
     nik: teks(j['nik']),
     username: teks(j['username']),
+    grup: teks(j['grup']),
     peran: [for (final p in (j['peran'] as List? ?? const [])) '$p'],
     dusun: [for (final d in (j['dusun'] as List? ?? const [])) '$d'],
     wajibGantiPin: j['wajib_ganti_pin'] == true,
@@ -29,6 +31,7 @@ class Akun {
     'nama': nama,
     'nik': nik,
     'username': username,
+    'grup': grup,
     'peran': peran,
     'dusun': dusun,
     'wajib_ganti_pin': wajibGantiPin,
@@ -37,10 +40,16 @@ class Akun {
   final TipeAkun tipe;
   final String nama;
   final String? nik, username;
+
+  /// Nama grup pengguna OpenSID (staf), mis. "Administrator".
+  final String? grup;
   final List<String> peran, dusun;
   final bool wajibGantiPin;
 
   bool punya(String p) => peran.contains(p);
+
+  /// Terhubung ke data perangkat desa yang aktif: hanya akun ini yang memakai absen.
+  bool get perangkatDesa => punya('perangkat');
 
   /// Nama panggilan: kata pertama, huruf kapital di awal ("I KETUT BUDI" -> "Ketut" bila diawali I/Ni/Ida).
   String get panggilan {
