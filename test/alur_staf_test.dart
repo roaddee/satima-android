@@ -421,4 +421,62 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  group('pintu informasi desa', () {
+    Map<String, dynamic> total(int n) => {
+      'data': {'item': <Object>[], 'halaman': 1, 'per_halaman': 1, 'total': n},
+    };
+
+    testWidgets('jumlah terbaru tampil, yang gagal/kosong memakai keterangan bawaan, Kabar terbuka', (t) async {
+      server
+        ..atur('GET /agenda', 200, total(3))
+        ..atur('GET /galeri', 500, {'message': 'Rusak'})
+        ..atur('GET /pembangunan', 200, total(0))
+        ..atur('GET /lapak/produk', 200, total(24))
+        ..atur('GET /perangkat', 200, {
+          'data': [
+            {'id': 1, 'nama': 'I Made Perbekel', 'status_kehadiran': 'hadir'},
+            {'id': 2, 'nama': 'Ni Luh Sekdes', 'status_kehadiran': null},
+          ],
+        })
+        ..atur('GET /artikel/kategori', 200, {'data': <Object>[]})
+        ..atur('GET /artikel', 200, {
+          'data': {
+            'item': [
+              {'id': 5, 'judul': 'Posyandu balita bulan Desember'},
+            ],
+            'halaman': 1,
+            'per_halaman': 2,
+            'total': 36,
+          },
+        });
+      await buka(t);
+      await tunggu(t, 20);
+
+      for (final teks in ['3 mendatang', '36 berita', 'Foto kegiatan', 'Proyek desa', '1 hadir kini', '24 produk']) {
+        expect(find.text(teks, skipOffstage: false), findsOneWidget, reason: teks);
+      }
+
+      await t.ensureVisible(find.text('Kabar'));
+      await tunggu(t);
+      await t.tap(find.text('Kabar'));
+      await tunggu(t);
+      expect(find.text('Kabar Desa'), findsOneWidget);
+      expect(find.text('Posyandu balita bulan Desember'), findsWidgets);
+      await t.tap(find.byType(BackButton));
+      await tunggu(t);
+      expect(find.text('Kabar Desa'), findsNothing);
+    });
+
+    testWidgets('layar kecil dengan huruf besar tidak meluap', (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await buka(t);
+      await t.binding.setSurfaceSize(const Size(320, 640));
+      await tunggu(t, 20);
+      await t.scrollUntilVisible(find.text('Lapak'), 200, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Lapak'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  });
 }
