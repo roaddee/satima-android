@@ -33,6 +33,7 @@ bool bukaInfo(BuildContext context, String layanan) {
     'Pembangunan' => const LayarPembangunan(),
     'Perangkat' || 'Perangkat Desa' => const LayarPerangkatDesa(),
     'Lapak' => const LayarLapak(),
+    'Kabar' => const TabKabar(mandiri: true),
     _ => null,
   };
   if (layar == null) return false;
@@ -45,7 +46,10 @@ void bukaArtikel(BuildContext context, int id, {Artikel? awal}) =>
 
 /// Tab Kabar: sorotan, pintasan informasi desa, kategori, dan daftar berita.
 class TabKabar extends StatefulWidget {
-  const TabKabar({super.key});
+  const TabKabar({super.key, this.mandiri = false});
+
+  /// Dibuka sebagai layar sendiri (bukan tab): langsung memuat dan punya tombol kembali.
+  final bool mandiri;
 
   @override
   State<TabKabar> createState() => TabKabarState();
@@ -57,6 +61,12 @@ class TabKabarState extends State<TabKabar> {
   List<Artikel> _sorotan = [];
   int? _pilih;
   bool _dimuat = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.mandiri) muat();
+  }
 
   /// Dipanggil saat tab dibuka: muat sekali, sesudahnya tarik untuk menyegarkan.
   void muat() {
@@ -114,7 +124,15 @@ class TabKabarState extends State<TabKabar> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Kabar Desa', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
+                  Row(
+                    children: [
+                      if (widget.mandiri) ...[
+                        const BackButton(color: Colors.white),
+                        const SizedBox(width: 4),
+                      ],
+                      const Text('Kabar Desa', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
+                    ],
+                  ),
                   const SizedBox(height: 4),
                   const Text('Berita, kegiatan, dan potensi desa dalam genggaman.', style: TextStyle(color: Colors.white70)),
                   const SizedBox(height: 18),

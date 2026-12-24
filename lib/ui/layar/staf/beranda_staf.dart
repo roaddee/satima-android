@@ -6,8 +6,11 @@ import '../../../core/format.dart';
 import '../../../core/sesi.dart';
 import '../../../core/tema.dart';
 import '../../../models/akun.dart';
+import '../../../models/info.dart';
 import '../../komponen/biometrik.dart';
+import '../../komponen/daftar_berhalaman.dart';
 import '../../komponen/komponen.dart';
+import '../../komponen/pintu.dart';
 import '../info/tab_kabar.dart';
 import '../umum/profil.dart';
 import 'kehadiran_staf.dart';
@@ -135,10 +138,55 @@ class _TabBerandaState extends State<_TabBeranda> {
   Map<String, dynamic>? _data;
   String? _galat;
 
+  /// Keterangan singkat di bawah tiap pintu (jumlah terbaru dari server).
+  final Map<GambarPintu, String> _infoPintu = {};
+  List<Artikel> _kabar = const [];
+
   @override
   void initState() {
     super.initState();
     _muat();
+    _muatInfoDesa();
+  }
+
+  Future<void> _segarkan() => Future.wait([_muat(), _muatInfoDesa()]);
+
+  /// Isi pintu informasi desa. Pelengkap: bila gagal, pintu tetap memakai keterangan bawaan.
+  Future<void> _muatInfoDesa() async {
+    final api = context.read<Sesi>().api;
+    Future<void> ambil(String jalur, Map<String, dynamic> query, void Function(dynamic) terima) async {
+      try {
+        final d = await api.get(jalur, query: query);
+        if (mounted) setState(() => terima(d));
+      } on ApiException {
+        // Biarkan keterangan bawaan.
+      }
+    }
+
+    void jumlah(GambarPintu pintu, dynamic d, String satuan) {
+      final n = d is Map ? (d['total'] as num?)?.toInt() ?? 0 : 0;
+      n > 0 ? _infoPintu[pintu] = '$n $satuan' : _infoPintu.remove(pintu);
+    }
+
+    await Future.wait([
+      ambil('/agenda', {'waktu': 'mendatang', 'per_halaman': 1}, (d) => jumlah(GambarPintu.agenda, d, 'mendatang')),
+      ambil('/galeri', {'per_halaman': 1}, (d) => jumlah(GambarPintu.galeri, d, 'album')),
+      ambil('/pembangunan', {'per_halaman': 1}, (d) => jumlah(GambarPintu.pembangunan, d, 'kegiatan')),
+      ambil('/lapak/produk', {'per_halaman': 1}, (d) => jumlah(GambarPintu.lapak, d, 'produk')),
+      ambil('/artikel', {'per_halaman': 2}, (d) {
+        jumlah(GambarPintu.kabar, d, 'berita');
+        _kabar = halamanDari(d, Artikel.dariJson).item;
+      }),
+      ambil('/perangkat', const {}, (d) {
+        final semua = halamanDari(d, PerangkatDesa.dariJson).item;
+        final hadir = semua.where((p) => p.hadir).length;
+        if (semua.isEmpty) {
+          _infoPintu.remove(GambarPintu.perangkat);
+        } else {
+          _infoPintu[GambarPintu.perangkat] = hadir > 0 ? '$hadir hadir kini' : '${semua.length} orang';
+        }
+      }),
+    ]);
   }
 
   Future<void> _muat() async {
@@ -166,12 +214,12 @@ class _TabBerandaState extends State<_TabBeranda> {
 
     return RefreshIndicator(
       color: Warna.zamrud,
-      onRefresh: _muat,
+      onRefresh: _segarkan,
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          LatarAtas(
-            tinggi: 176,
+          PanoramaDesa(
+            tinggi: 252,
             child: SafeArea(
               bottom: false,
               child: Padding(
@@ -212,7 +260,7 @@ class _TabBerandaState extends State<_TabBeranda> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 92),
                     Muncul(
                       child: akun?.perangkatDesa ?? false
                           ? _KartuKehadiran(
@@ -221,7 +269,7 @@ class _TabBerandaState extends State<_TabBeranda> {
                               galat: _galat,
                               onTap: () => widget.keTab(2),
                             )
-                          : _KartuAkun(akun: akun),
+                          : _KartuAkun(akun: akun, onTap: () => widget.keTab(3)),
                     ),
                   ],
                 ),
@@ -240,13 +288,17 @@ class _TabBerandaState extends State<_TabBeranda> {
               tunda: const Duration(milliseconds: 120),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: GridView.count(
-                  crossAxisCount: 2,
+                child: GridView(
                   shrinkWrap: true,
+                  padding: EdgeInsets.zero,
                   physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 14,
-                  crossAxisSpacing: 14,
-                  childAspectRatio: 1.35,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 14,
+                    crossAxisSpacing: 14,
+                    // Ikut membesar dengan ukuran huruf HP.
+                    mainAxisExtent: 70 + MediaQuery.textScalerOf(context).scale(56),
+                  ),
                   children: [
                     if (surat.containsKey('antrean_kadus'))
                       _Hitungan(
@@ -285,24 +337,17 @@ class _TabBerandaState extends State<_TabBeranda> {
               ),
             ),
           ],
-          if (!(akun?.perangkatDesa ?? false)) ...[
-            const SizedBox(height: 14),
-            const JudulBagian(judul: 'Informasi desa'),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final (ikon, label, warna) in pintasanInfo)
-                    ActionChip(
-                      avatar: Icon(ikon, color: warna, size: 18),
-                      label: Text(label),
-                      onPressed: () => bukaInfo(context, label),
-                    ),
-                ],
+          const SizedBox(height: 14),
+          const JudulBagian(judul: 'Informasi desa'),
+          _DeretanPintu(info: _infoPintu),
+          if (_kabar.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            JudulBagian(judul: 'Kabar terbaru', aksi: 'Lihat semua', onAksi: () => bukaInfo(context, 'Kabar')),
+            for (final a in _kabar)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: KartuBerita(a: a, onTap: () => bukaArtikel(context, a.id, awal: a)),
               ),
-            ),
           ],
           const SizedBox(height: 28),
         ],
@@ -318,6 +363,57 @@ class _TabBerandaState extends State<_TabBeranda> {
   };
 }
 
+/// Enam pintu informasi desa, tiga per baris.
+class _DeretanPintu extends StatelessWidget {
+  const _DeretanPintu({required this.info});
+
+  final Map<GambarPintu, String> info;
+
+  /// Gambar, nama layanan ([bukaInfo]), dan keterangan bila jumlahnya belum ada.
+  static const _pintu = <(GambarPintu, String, String)>[
+    (GambarPintu.agenda, 'Agenda', 'Jadwal kegiatan'),
+    (GambarPintu.kabar, 'Kabar', 'Berita desa'),
+    (GambarPintu.galeri, 'Galeri', 'Foto kegiatan'),
+    (GambarPintu.pembangunan, 'Pembangunan', 'Proyek desa'),
+    (GambarPintu.perangkat, 'Perangkat', 'Aparatur desa'),
+    (GambarPintu.lapak, 'Lapak', 'Produk warga'),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          children: [
+            for (var baris = 0; baris < _pintu.length; baris += 3) ...[
+              if (baris > 0) const SizedBox(height: 18),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = baris; i < baris + 3; i++) ...[
+                    if (i > baris) const SizedBox(width: 14),
+                    Expanded(
+                      child: PintuMenu(
+                        gambar: _pintu[i].$1,
+                        label: _pintu[i].$2,
+                        info: info[_pintu[i].$1] ?? _pintu[i].$3,
+                        tunda: Duration(milliseconds: 250 + i * 110),
+                        onTap: () => bukaInfo(context, _pintu[i].$2),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class _CipPutih extends StatelessWidget {
   const _CipPutih(this.ikon, this.label);
 
@@ -328,7 +424,7 @@ class _CipPutih extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(right: 6),
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(20)),
+    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20)),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -345,23 +441,17 @@ class _CipPutih extends StatelessWidget {
 
 /// Pengganti kartu kehadiran untuk akun yang bukan perangkat desa.
 class _KartuAkun extends StatelessWidget {
-  const _KartuAkun({required this.akun});
+  const _KartuAkun({required this.akun, required this.onTap});
 
   final Akun? akun;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Kartu(
+    onTap: onTap,
     child: Row(
       children: [
-        Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            color: Warna.zamrud.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Icon(Icons.verified_user_rounded, color: Warna.zamrud, size: 30),
-        ),
+        const LambangKunci(),
         const SizedBox(width: 14),
         Expanded(
           child: Column(
@@ -379,6 +469,7 @@ class _KartuAkun extends StatelessWidget {
             ],
           ),
         ),
+        const Icon(Icons.chevron_right_rounded, color: Warna.teksRedup),
       ],
     ),
   );
