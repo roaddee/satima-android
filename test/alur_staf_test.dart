@@ -368,4 +368,56 @@ void main() {
       isEmpty,
     );
   });
+
+  for (final (nama, tte, peran, jumlahTab) in [
+    ('alur standar', false, const <String>[], 2),
+    ('alur e-Surat', true, const ['kadus', 'admin', 'arsip'], 3),
+  ]) {
+    testWidgets('superadmin bukan perangkat desa ($nama): tanpa menu Kehadiran', (t) async {
+      final info = infoContoh();
+      ((info['data'] as Map)['fitur'] as Map)['surat_tte'] = tte;
+      server
+        ..atur('GET /info', 200, info)
+        ..atur('GET /auth/saya', 200, {
+          'data': {
+            'tipe': 'staf',
+            'nama': 'Administrator Desa',
+            'username': 'superadmin',
+            'grup': 'Super Admin',
+            'peran': peran,
+            'dusun': null,
+          },
+        })
+        ..atur('GET /staf/beranda', 200, {
+          'data': {'peran': peran, 'kehadiran': null, 'surat': null},
+        })
+        ..atur('GET /staf/profil', 200, {
+          'data': {
+            'nama': 'Administrator Desa',
+            'username': 'superadmin',
+            'grup': 'Super Admin',
+            'peran': peran,
+            'dusun': null,
+            'pamong': null,
+          },
+        });
+      await buka(t);
+      server.catatan.clear();
+
+      final bilah = find.byType(NavigationBar);
+      expect(find.text('Kehadiran'), findsNothing);
+      expect(find.text('KEHADIRAN HARI INI'), findsNothing);
+      expect(find.descendant(of: bilah, matching: find.byType(NavigationDestination)), findsNWidgets(jumlahTab));
+      expect(find.text('Super Admin'), findsOneWidget);
+      expect(find.text('Informasi desa'), findsOneWidget);
+
+      await t.tap(find.descendant(of: bilah, matching: find.text('Profil')));
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.text('Data akun'));
+      await tunggu(t);
+      expect(find.text('Akun ini tidak terhubung ke data perangkat desa, jadi tidak memakai absen.'), findsOneWidget);
+      expect(server.catatan.where((o) => o.path.contains('/staf/kehadiran')), isEmpty);
+      expect(t.takeException(), isNull);
+    });
+  }
 }

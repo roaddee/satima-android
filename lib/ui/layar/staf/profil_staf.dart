@@ -41,8 +41,9 @@ class _LayarDataPerangkatState extends State<LayarDataPerangkat> {
   Widget build(BuildContext context) {
     final d = _d;
     final p = (d?['pamong'] as Map?)?.cast<String, dynamic>();
+    final perangkat = context.watch<Sesi>().akun?.perangkatDesa ?? false;
     return Scaffold(
-      appBar: AppBar(title: const Text('Data perangkat desa')),
+      appBar: AppBar(title: Text(perangkat ? 'Data perangkat desa' : 'Data akun')),
       body: d == null
           ? Center(
               child: _galat != null ? GagalMuat(pesan: _galat!, onUlang: _muat) : const CircularProgressIndicator(color: Warna.zamrud),
@@ -98,7 +99,10 @@ class _LayarDataPerangkatState extends State<LayarDataPerangkat> {
                     ],
                   )
                 else
-                  const PanelPesan(pesan: 'Akun ini belum terhubung ke data perangkat desa (pamong).', galat: false),
+                  const PanelPesan(
+                    pesan: 'Akun ini tidak terhubung ke data perangkat desa, jadi tidak memakai absen.',
+                    galat: false,
+                  ),
               ],
             ),
     );

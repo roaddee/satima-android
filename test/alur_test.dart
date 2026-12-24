@@ -195,7 +195,7 @@ void main() {
     await t.pumpWidget(SatimaApp(sesi: sesi));
     await tunggu(t);
 
-    await t.tap(find.text('Perangkat Desa'));
+    await t.tap(find.text('Akun OpenSID'));
     await tunggu(t, 4);
     await t.enterText(find.byType(TextFormField).at(0), 'kadus1');
     await t.enterText(find.byType(TextFormField).at(1), 'rahasia');

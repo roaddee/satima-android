@@ -8,11 +8,12 @@ import '../../../core/tema.dart';
 import '../../../models/akun.dart';
 import '../../komponen/biometrik.dart';
 import '../../komponen/komponen.dart';
+import '../info/tab_kabar.dart';
 import '../umum/profil.dart';
 import 'kehadiran_staf.dart';
 import 'surat/tab_surat_staf.dart';
 
-/// Kerangka aplikasi perangkat desa: Beranda, Surat, Kehadiran, Profil.
+/// Kerangka aplikasi akun OpenSID: Beranda, Surat, Kehadiran (hanya perangkat desa), Profil.
 class BerandaStaf extends StatefulWidget {
   const BerandaStaf({super.key});
 
@@ -29,8 +30,11 @@ class _BerandaStafState extends State<BerandaStaf> {
   /// Desa beralur standar OpenSID memproses surat lewat web: tab Surat tidak ditampilkan.
   bool _adaSurat = true;
 
+  /// Absen hanya untuk akun yang terhubung ke data perangkat desa.
+  bool _adaAbsen = true;
+
   void _keTab(int i) {
-    if (i == 1 && !_adaSurat) i = 0;
+    if ((i == 1 && !_adaSurat) || (i == 2 && !_adaAbsen)) i = 0;
     setState(() => _tab = i);
     if (i == 0) _kunciBeranda.currentState?._muat();
     if (i == 1) _kunciSurat.currentState?.muat();
@@ -70,7 +74,8 @@ class _BerandaStafState extends State<BerandaStaf> {
   @override
   Widget build(BuildContext context) {
     _adaSurat = context.select<Sesi, bool>((s) => s.info?.suratTte ?? false);
-    final tab = [0, if (_adaSurat) 1, 2, 3];
+    _adaAbsen = context.select<Sesi, bool>((s) => s.akun?.perangkatDesa ?? false);
+    final tab = [0, if (_adaSurat) 1, if (_adaAbsen) 2, 3];
     final kini = tab.contains(_tab) ? _tab : 0;
     return Scaffold(
       body: IndexedStack(
@@ -78,7 +83,7 @@ class _BerandaStafState extends State<BerandaStaf> {
         children: [
           _TabBeranda(key: _kunciBeranda, keTab: _keTab),
           if (_adaSurat) TabSuratStaf(key: _kunciSurat) else const SizedBox.shrink(),
-          TabKehadiranStaf(key: _kunciKehadiran),
+          if (_adaAbsen) TabKehadiranStaf(key: _kunciKehadiran) else const SizedBox.shrink(),
           const LayarProfil(),
         ],
       ),
@@ -99,11 +104,12 @@ class _BerandaStafState extends State<BerandaStaf> {
                 selectedIcon: Icon(Icons.inventory_2_rounded),
                 label: 'Surat',
               ),
-            const NavigationDestination(
-              icon: Icon(Icons.fingerprint_outlined),
-              selectedIcon: Icon(Icons.fingerprint_rounded),
-              label: 'Kehadiran',
-            ),
+            if (_adaAbsen)
+              const NavigationDestination(
+                icon: Icon(Icons.fingerprint_outlined),
+                selectedIcon: Icon(Icons.fingerprint_rounded),
+                label: 'Kehadiran',
+              ),
             const NavigationDestination(
               icon: Icon(Icons.person_outline_rounded),
               selectedIcon: Icon(Icons.person_rounded),
@@ -206,12 +212,14 @@ class _TabBerandaState extends State<_TabBeranda> {
                     ),
                     const SizedBox(height: 20),
                     Muncul(
-                      child: _KartuKehadiran(
-                        data: _data,
-                        kehadiran: kehadiran,
-                        galat: _galat,
-                        onTap: () => widget.keTab(2),
-                      ),
+                      child: akun?.perangkatDesa ?? false
+                          ? _KartuKehadiran(
+                              data: _data,
+                              kehadiran: kehadiran,
+                              galat: _galat,
+                              onTap: () => widget.keTab(2),
+                            )
+                          : _KartuAkun(akun: akun),
                     ),
                   ],
                 ),
@@ -275,6 +283,25 @@ class _TabBerandaState extends State<_TabBeranda> {
               ),
             ),
           ],
+          if (!(akun?.perangkatDesa ?? false)) ...[
+            const SizedBox(height: 14),
+            const JudulBagian(judul: 'Informasi desa'),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final (ikon, label, warna) in pintasanInfo)
+                    ActionChip(
+                      avatar: Icon(ikon, color: warna, size: 18),
+                      label: Text(label),
+                      onPressed: () => bukaInfo(context, label),
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 28),
         ],
       ),
@@ -314,6 +341,47 @@ class _CipPutih extends StatelessWidget {
   );
 }
 
+/// Pengganti kartu kehadiran untuk akun yang bukan perangkat desa.
+class _KartuAkun extends StatelessWidget {
+  const _KartuAkun({required this.akun});
+
+  final Akun? akun;
+
+  @override
+  Widget build(BuildContext context) => Kartu(
+    child: Row(
+      children: [
+        Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            color: Warna.zamrud.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: const Icon(Icons.verified_user_rounded, color: Warna.zamrud, size: 30),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                akun?.grup ?? 'Pengguna OpenSID',
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Masuk sebagai @${akun?.username ?? '-'}',
+                style: const TextStyle(color: Warna.teksRedup, fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class _KartuKehadiran extends StatelessWidget {
   const _KartuKehadiran({required this.data, required this.kehadiran, required this.galat, required this.onTap});
 
@@ -342,7 +410,7 @@ class _KartuKehadiran extends StatelessWidget {
             SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Akun ini belum terhubung ke data perangkat desa, jadi tidak memakai absen.',
+                'Data kehadiran belum tersedia di desa ini.',
                 style: TextStyle(color: Warna.teksRedup),
               ),
             ),

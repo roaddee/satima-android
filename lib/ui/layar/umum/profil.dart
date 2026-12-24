@@ -106,7 +106,7 @@ class LayarProfil extends StatelessWidget {
             item: [
               _Item(
                 Icons.badge_rounded,
-                'Data perangkat desa',
+                akun!.perangkatDesa ? 'Data perangkat desa' : 'Data akun',
                 Warna.langit,
                 () => _buka(context, const LayarDataPerangkat()),
               ),
