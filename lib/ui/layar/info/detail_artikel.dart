@@ -10,6 +10,7 @@ import '../../../core/tautan.dart';
 import '../../../core/tema.dart';
 import '../../../models/info.dart';
 import '../../komponen/komponen.dart';
+import '../../komponen/sumber_informasi.dart';
 import '../../komponen/surat_komponen.dart';
 import 'galeri.dart';
 
@@ -164,6 +165,15 @@ class _LayarDetailArtikelState extends State<LayarDetailArtikel> {
                 ),
               ),
             ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: TautanSumber(
+                label: 'Sumber: situs resmi desa',
+                url: a.url ?? context.read<Sesi>().alamat ?? '',
+              ),
+            ),
+          ),
           const SliverToBoxAdapter(child: SizedBox(height: 40)),
         ],
       ),
