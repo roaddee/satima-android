@@ -6,6 +6,7 @@ import '../../../core/sesi.dart';
 import '../../../core/tema.dart';
 import '../../../models/info_desa.dart';
 import '../../komponen/komponen.dart';
+import '../../komponen/sumber_informasi.dart';
 
 /// Memilih server desa (alamat situs OpenSID) lalu memastikan API Satima ada.
 class LayarServer extends StatefulWidget {
@@ -125,6 +126,8 @@ class _LayarServerState extends State<LayarServer> {
                 ),
                 const SizedBox(height: 28),
                 const _Petunjuk(),
+                const SizedBox(height: 16),
+                const KartuSumberInformasi(),
               ],
             ),
           ),

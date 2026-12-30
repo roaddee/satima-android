@@ -6,6 +6,7 @@ import '../../../core/varian.dart';
 import '../../../core/sesi.dart';
 import '../../../core/tema.dart';
 import '../../komponen/komponen.dart';
+import '../../komponen/sumber_informasi.dart';
 
 /// Tentang aplikasi: identitas desa, versi aplikasi, server, dan API.
 class LayarTentang extends StatelessWidget {
@@ -51,6 +52,8 @@ class LayarTentang extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 16),
+          KartuSumberInformasi(situsDesa: sesi.alamat, namaDesa: info?.namaLengkap),
           const SizedBox(height: 24),
           const Text(
             '${Varian.namaAplikasi}: layanan desa digital berbasis OpenSID.\nHuruf: Plus Jakarta Sans (SIL Open Font License).',
